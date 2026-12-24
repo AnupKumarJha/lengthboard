@@ -5,7 +5,7 @@ This document records plainly how Lengthboard was created, what was checked by m
 ## Authorship
 
 - **Maintainer:** Anup Kumar Jha.
-- **Code and text generation:** The code, tests, scripts, documentation, and French translation were written by AI coding assistants (**Claude from Anthropic** and **Gemini from Google**) under the maintainer's direction in December 2026.
+- **Code and text generation:** The code, tests, scripts, documentation, and French translation were written by AI coding assistants (**Claude from Anthropic**, **Gemini from Google** and **OpenAI Codex**) under the maintainer's direction in December 2026.
 - **External data:** WHO growth tables (`data/growth/`) and open example/check datasets (`data/examples/`, `data/checks/*.csv`) come unmodified from published open-source R packages (`anthro`, `nipnTK`, `mwana`), documented with URLs, licences, and SHA-256 checksums in [data/SOURCES.md](../data/SOURCES.md).
 
 ## What was machine-checked

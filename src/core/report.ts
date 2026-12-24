@@ -102,8 +102,8 @@ export function analyse(
 }
 
 /** Protects spreadsheet programs from interpreting exported text cells as formulas. */
-function safeCsvCell(value: string, sep: string): string {
-  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
+export function safeCsvCell(value: string, sep: string): string {
+  const safe = /^\s*[=+\-@]/.test(value) ? `'${value}` : value;
   if (safe.includes(sep) || safe.includes('"') || safe.includes('\n') || safe.includes('\r')) {
     return `"${safe.replace(/"/g, '""')}"`;
   }
@@ -162,11 +162,17 @@ export function childrenToCsv(survey: Survey, lang: 'en' | 'fr' = 'en'): string 
       bs,
       '',
     ];
-    rows.push({ row: c.row, line: fields.map((f) => safeCsvCell(f, sep)).join(sep) });
+    rows.push({
+      row: c.row,
+      line: fields.map((f, i) => (i === 1 || i === 2 ? safeCsvCell(f, sep) : f)).join(sep),
+    });
   }
   for (const ex of survey.opened.excluded) {
     const fields = [String(ex.row), ...new Array<string>(16).fill(''), ex.reason];
-    rows.push({ row: ex.row, line: fields.map((f) => safeCsvCell(f, sep)).join(sep) });
+    rows.push({
+      row: ex.row,
+      line: fields.map((f, i) => (i === 1 || i === 2 ? safeCsvCell(f, sep) : f)).join(sep),
+    });
   }
   rows.sort((a, b) => a.row - b.row);
   return `\ufeff${header.join(sep)}\n${rows.map((r) => r.line).join('\n')}\n`;
@@ -213,7 +219,7 @@ export function flaggedRowsToCsv(survey: Survey, lang: 'en' | 'fr' = 'en'): stri
       bf.join('+'),
       bs.join('+'),
     ];
-    lines.push(fields.map((f) => safeCsvCell(f, sep)).join(sep));
+    lines.push(fields.map((f, i) => (i === 1 || i === 2 ? safeCsvCell(f, sep) : f)).join(sep));
   }
   return `\ufeff${lines.join('\n')}\n`;
 }

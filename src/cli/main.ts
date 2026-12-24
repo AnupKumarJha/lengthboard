@@ -4,8 +4,9 @@
  * Exit codes: 0 done, 1 unreadable file, 2 stopped because columns/units are in doubt, 64 wrong usage.
  * Never returns a non-zero exit code for a survey's quality score.
  */
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   analyse,
   BlockedError,
@@ -26,6 +27,7 @@ import {
   readFile,
   remeasureSlip,
   type Survey,
+  safeCsvCell,
   sampleForDeaths,
   sampleForRate,
   scoreChild,
@@ -604,9 +606,9 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
             : 'Measure these children again. Write what you read.',
           'line,cluster,team,label,row,sex,months',
           ...result.slip.map((r, i) =>
-            [i + 1, r.cluster ?? '', r.team ?? '', r.label ?? '', r.row, r.sex ?? '', r.months ?? ''].join(
-              ',',
-            ),
+            [i + 1, r.cluster ?? '', r.team ?? '', r.label ?? '', r.row, r.sex ?? '', r.months ?? '']
+              .map((v) => safeCsvCell(String(v), ','))
+              .join(','),
           ),
         ];
         return { code: 0, stdout: `${lines.join('\n')}\n`, stderr: '' };
@@ -717,6 +719,7 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
         const out = ['file,status,children,wasting_survey_pct,wasting_fixed_pct,points,band,guards'];
         for (const entry of entries) {
           const full = join(folder, entry);
+          const filename = safeCsvCell(entry, ',');
           if (!statSync(full).isFile()) continue;
           try {
             const { opened } = loadInput(full);
@@ -725,7 +728,7 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
                 .filter((g) => g.level === 'stop')
                 .map((g) => g.id)
                 .join('+');
-              out.push(`${entry},blocked,${opened.children.length},,,,,${ids}`);
+              out.push(`${filename},blocked,${opened.children.length},,,,,${ids}`);
               continue;
             }
             const s = analyse(opened, { table });
@@ -733,7 +736,7 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
             const wf = findRate(s.rates, 'wasting', 'all', 'fixed');
             out.push(
               [
-                entry,
+                filename,
                 'ok',
                 s.scored.length,
                 ws ? (ws.rate * 100).toFixed(1) : '',
@@ -744,7 +747,7 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
               ].join(','),
             );
           } catch (e) {
-            out.push(`${entry},error,,,,,,${e instanceof Error ? e.message.replace(/,/g, ';') : 'error'}`);
+            out.push(`${filename},error,,,,,,${e instanceof Error ? e.message.replace(/,/g, ';') : 'error'}`);
           }
         }
         return { code: 0, stdout: `${out.join('\n')}\n`, stderr: '' };
@@ -774,8 +777,7 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
   }
 }
 
-const isEntry =
-  process.argv[1] && (process.argv[1].endsWith('cli.js') || process.argv[1].endsWith('main.ts'));
+const isEntry = process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isEntry) {
   const res = runCli(process.argv.slice(2));
   if (res.stdout) process.stdout.write(res.stdout);

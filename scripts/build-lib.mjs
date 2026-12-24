@@ -35,4 +35,4 @@ if (existsSync('src/cli/main.ts')) {
   });
   chmodSync('bin/cli.js', 0o755);
 }
-if (!quiet) execFileSync('npx', ['tsc', '-p', 'tsconfig.lib.json'], { stdio: 'inherit' });
+execFileSync('npx', ['tsc', '-p', 'tsconfig.lib.json'], { stdio: 'inherit' });
