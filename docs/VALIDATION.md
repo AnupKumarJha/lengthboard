@@ -56,14 +56,14 @@ Tested on 13,616 injected single-measurement errors (10 cm, 5 cm, swapped digits
 
 ## 5. Mutation spot-check
 
-Six single-constant mutations were verified to break at least one ground-truth proof check:
+Six single-constant mutations were run against the compiled library (`scripts/proof.mjs`):
 
-- Age ratio expected share `0.85` -> breaks `d15`, `d16`, `d18`
-- Length/height day cut-off `731` -> breaks `z10`–`z13`, `c07`
-- Weight-for-height 87 cm cut-off `87` -> breaks `c02`
-- Position correction `0.7` -> breaks `z03`, `z07`, `z10`, `z13`, `c07`
-- `DAYS_PER_MONTH` `30.4375` -> breaks `z05`–`z09`, `c03`, `c04`, `c07`
-- Digit preference denominator `9N` -> breaks `d01`, `d02`, `d03`, `d24`
+- Age ratio expected share `0.85` (`YOUNGER_TO_OLDER` -> `0.90`) -> fails `d15`, `d16`, `d18`
+- Length/height day cut-off `731` (`TWO_YEARS` -> `730`) -> fails `z10`, `z12`
+- Position correction `0.7` (`LYING_MINUS_STANDING` -> `0.5`) -> fails `z03`, `z07`, `z08`, `z10`, `z13`, `c07`, `c08`
+- `DAYS_PER_MONTH` `30.4375` (-> `30.4`) -> fails `z09`, `c03`, `c05`, `c06`
+- Digit preference denominator `9N` (-> `10N`) -> fails `d01`, `d02`, `d03`, `d24`
+- Weight-for-height 87 cm fallback (`cm < 87` when both age and position are missing): `c02` passes `{ table: 87 }` explicitly (`822` vs `873` under `85`), while the ageless/positionless fallback itself is not directly exercised by the 113 published checks and is covered by unit tests.
 
 ## 6. Where the evidence is thin
 

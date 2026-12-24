@@ -37,6 +37,7 @@ import {
   skewStandardError,
   tQuantile,
   twoGroupTest,
+  YOUNGER_TO_OLDER,
 } from '../core/index.ts';
 import { dpEx01Csv, flagEx01Csv, mfaz01Csv, mfaz02Csv, wfhz01Csv } from '../data/checks.generated.ts';
 import { kabulCsv } from '../data/kabul.generated.ts';
@@ -715,14 +716,19 @@ const digitChecks: Check[] = [
     claim: 'Age ratio chi-square (405 younger, 468 older) is 0.0531.',
     source: nipnArticle('as', 'ageRatioTest with continuity correction'),
     expected: 0.0531,
-    run: () => roundTo(twoGroupTest(405, 468, 0.85 / 1.85, { continuity: true }).chi2, 4),
+    run: () =>
+      roundTo(
+        twoGroupTest(405, 468, YOUNGER_TO_OLDER / (1 + YOUNGER_TO_OLDER), { continuity: true }).chi2,
+        4,
+      ),
   },
   {
     id: 'd16',
     claim: 'Age ratio p value (405 younger, 468 older) is 0.8178.',
     source: nipnArticle('as', 'ageRatioTest p value'),
     expected: 0.8178,
-    run: () => roundTo(twoGroupTest(405, 468, 0.85 / 1.85, { continuity: true }).p, 4),
+    run: () =>
+      roundTo(twoGroupTest(405, 468, YOUNGER_TO_OLDER / (1 + YOUNGER_TO_OLDER), { continuity: true }).p, 4),
   },
   {
     id: 'd17',
@@ -736,7 +742,7 @@ const digitChecks: Check[] = [
     claim: 'Age ratio p value for the SMART demonstration survey (200 younger, 241 older) is 0.802.',
     source: smartGuide('p. 14'),
     expected: 0.802,
-    run: () => roundTo(twoGroupTest(200, 241, 0.85 / 1.85).p, 3),
+    run: () => roundTo(twoGroupTest(200, 241, YOUNGER_TO_OLDER / (1 + YOUNGER_TO_OLDER)).p, 3),
   },
   {
     id: 'd19',
