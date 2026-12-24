@@ -264,7 +264,7 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
                 >
                   {d}
                 </text>
-                {progress > 0.7 && (
+                {progress > 0.99 && (
                   <text x={countX} y={y + 5} font-size={15} font-weight={600} fill="var(--ink-2)" class="num">
                     {fmtInt(count, lang)}
                   </text>
@@ -272,7 +272,7 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
               </g>
             );
           })}
-          {data.n >= 10 && progress > 0.7 && (
+          {data.n >= 10 && progress > 0.99 && (
             <text x={bandMidX} y={boardH + 17} text-anchor="middle" font-size={14} fill="var(--ink-2)">
               {fmt(t.ruler.band, { a: fmtInt(data.band.low, lang), b: fmtInt(data.band.high, lang) })}
             </text>

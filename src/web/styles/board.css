@@ -916,6 +916,7 @@ body:has(dialog[open]) {
   }
 
   .board-section {
+    scroll-margin-top: 56px;
     margin-block-start: 64px;
     padding-inline: 36px 32px;
   }

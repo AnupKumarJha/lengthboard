@@ -272,11 +272,6 @@ export function TonightSection({
                 return (
                   <g key={d}>
                     <line x1={x} x2={x} y1={20} y2={38} stroke="var(--ink)" stroke-width={1.5} />
-                    {(i === 0 || i === survey.dates.length - 1 || i === dayIdx) && (
-                      <text x={x} y={50} font-size={12} fill="var(--ink-2)" text-anchor="middle" class="num">
-                        {d.slice(5)}
-                      </text>
-                    )}
                   </g>
                 );
               })}
@@ -290,6 +285,10 @@ export function TonightSection({
                 );
               })()}
             </svg>
+          </div>
+          <div class="num" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
+            <span>{survey.dates[0]}</span>
+            <span>{survey.dates.at(-1)}</span>
           </div>
         </div>
       )}

@@ -71,11 +71,11 @@ export function ExperimentRuler({
     ticks.push(
       <line key={i} x1={x} x2={x} y1={42} y2={42 + len} stroke="var(--ink)" stroke-width={isCm ? 2 : 1.1} />,
     );
-    if (isCm) {
+    // Hide a number while the sliding block covers it, including the wider mobile type.
+    if (isCm && (x + 32 < footX || x + 4 > footX + footW)) {
       ticks.push(
         <text key={`lbl${i}`} x={x + 4} y={78} font-size={16} font-weight={600} fill="var(--ink)" class="num">
           {i / 10}
-          {i === 0 ? ' cm' : ''}
         </text>,
       );
     }

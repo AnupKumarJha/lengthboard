@@ -18,6 +18,13 @@ try {
     await page.reload();
     await page.waitForSelector('#rates');
     if (width === 360) await page.getByText('FR', { exact: true }).press('Enter');
+    if (width === 1280) {
+      await page.locator('a[href="#tonight"]').press('Enter');
+      await page.waitForFunction(() => location.hash === '#tonight');
+      const title = await page.locator('#tonight h2').boundingBox();
+      const nav = await page.locator('.section-bar').boundingBox();
+      assert(title && nav && title.y >= nav.y + nav.height && title.y < 780);
+    }
     const open = async () => {
       await page.locator('.header-actions button:last-child').press('Enter');
       await page.waitForSelector('dialog[open]');
