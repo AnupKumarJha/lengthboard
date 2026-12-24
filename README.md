@@ -37,18 +37,18 @@ if (!opened.blocked) {
 
 ## How we know it is right
 
-Press one button on the [Proof page](https://lengthboard.vercel.app/proof) to run the exact same 113 checks in your own browser, or run `npm run proof` locally:
+Press one button on the [Proof page](https://lengthboard.vercel.app/proof) to run the exact same 114 checks in your own browser, or run `npm run proof` locally:
 
 | Compared with published values         |  Checks |   Match | Differs |  Fail |
 | -------------------------------------- | ------: | ------: | ------: | ----: |
-| Z-scores and WHO tables                |      28 |      28 |       0 |     0 |
+| Z-scores and WHO tables                |      29 |      29 |       0 |     0 |
 | Whole columns from other programs      |       8 |       7 |       1 |     0 |
 | Last digits, shape and balance         |      24 |      24 |       0 |     0 |
 | Limits, points and severity bands      |      19 |      19 |       0 |     0 |
 | Severe among all wasted                |      12 |      12 |       0 |     0 |
 | Rates, cluster intervals and quantiles |      14 |      14 |       0 |     0 |
 | Sample size planner                    |       8 |       8 |       0 |     0 |
-| **Total**                              | **113** | **112** |   **1** | **0** |
+| **Total**                              | **114** | **113** |   **1** | **0** |
 
 The one explained difference (`c02`) compares the 87 cm weight-for-height table rule against the Kabul file's precomputed column (822 of 873 agree; all 873 match under the 85 cm rule in `c01`), demonstrating how table-rule choice shifts 51 children. Nine larger whole-set comparisons (against official WHO/Stata outputs, 12 WHO printed PDF tables, and WebAssembly R 4.6.0 running `anthro` 1.1.0, `survey` 4.5, and `nipnTK` 0.2.2) are recorded in [docs/VALIDATION.md](docs/VALIDATION.md).
 

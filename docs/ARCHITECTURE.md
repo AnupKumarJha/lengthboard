@@ -6,7 +6,7 @@ Lengthboard is a static web application, a zero-runtime-server JavaScript librar
 
 1. **Pure core (`src/core/`):** No DOM, no network calls, no system clock, and no hidden randomness. Randomness enters explicitly as an integer seed (`mulberry32`), and dates enter as `YYYY-MM-DD` strings. Any other JavaScript or TypeScript project can import `src/core/` directly.
 2. **Single gate to results (`analyse()`):** Every file passes through `readFile()` -> `guessMapping()` -> `openSheet()` -> `analyse()`. If any stop-level guard (G01–G18) fires, `opened.blocked` is `true` and `analyse()` throws `BlockedError`. Neither the site nor the CLI can display partial prevalence numbers while a column or unit doubt remains unresolved.
-3. **One proof list everywhere (`src/proof/checks.ts`):** The exact same 113 checks run in Vitest (`npm test`), on the command line (`npm run proof`), and in a visitor's browser (`/proof`).
+3. **One proof list everywhere (`src/proof/checks.ts`):** The exact same 114 checks run in Vitest (`npm test`), on the command line (`npm run proof`), and in a visitor's browser (`/proof`).
 4. **Offline and private by construction:** All WHO LMS tables, fonts (`@fontsource/barlow`, `@fontsource/barlow-semi-condensed`), and example datasets ship inside the static build. `scripts/service-worker.mjs` hashes and caches every built asset into `dist/sw.js` so the site works without a network connection after the first visit. No user row is ever sent over the network or stored in `localStorage`.
 
 ## Module map
@@ -42,7 +42,7 @@ src/
   proof/
     harness.ts           Check runner, summary, structural linter
     invented.ts          Deterministic inputs shared with research/oracle/
-    checks.ts            113 ground-truth checks + recorded whole-set summary import
+    checks.ts            114 ground-truth checks + recorded whole-set summary import
   cli/
     main.ts              Node CLI (check, tonight, slip, map, zscore, samplesize, batch)
   web/

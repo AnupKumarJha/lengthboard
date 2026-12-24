@@ -435,8 +435,8 @@ export const en = {
   proof: {
     title: 'Proof',
     subtitle:
-      'Run 113 checks against published values in your own browser. The test suite runs the exact same list.',
-    runBtn: 'Run the 113 checks',
+      'Run 114 checks against published values in your own browser. The test suite runs the exact same list.',
+    runBtn: 'Run the 114 checks',
     running: 'Running checks...',
     summary: '{total} checks: {match} match, {differs} explained difference, {mismatch} do not match.',
     verdicts: {

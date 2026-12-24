@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Ground-truth checks run identically by `npm test`, `npm run proof`, and the Proof page in the browser.
- * Every expected value is copied verbatim from its published source; never loosen a tolerance to get a pass.
+ * Checks use published examples, derived results and recorded reference runs; never loosen a tolerance to get a pass.
  */
 import oracleNipntk from '../../data/checks/oracle-nipntk.json' with { type: 'json' };
 import oracleSurveys from '../../data/checks/oracle-surveys.json' with { type: 'json' };
@@ -27,6 +27,7 @@ import {
   moments,
   normalCdf,
   pointsFor,
+  rate,
   rateFromSpread,
   readText,
   sampleForDeaths,
@@ -35,8 +36,10 @@ import {
   sdValue,
   severityClass,
   skewStandardError,
+  surveyLimits,
   tQuantile,
   twoGroupTest,
+  weightForHeightRow,
   YOUNGER_TO_OLDER,
 } from '../core/index.ts';
 import { dpEx01Csv, flagEx01Csv, mfaz01Csv, mfaz02Csv, wfhz01Csv } from '../data/checks.generated.ts';
@@ -100,24 +103,17 @@ const wfhzRows = () => (wfhzCache ??= parseSimpleCsv(wfhz01Csv));
 
 function evalWfhz01() {
   const rows = wfhzRows().filter((r) => Number(r.flag_wfhz) !== 1 && r.wfhz !== '');
-  const run = (pred: (z: number, o: boolean) => boolean) =>
-    estimate(
-      rows.map((r) => {
-        const z = Number(r.wfhz);
-        const o = r.oedema === 'y';
-        return {
-          x: pred(z, o) ? 1 : 0,
-          weight: 1,
-          cluster: r.cluster ?? null,
-          stratum: null,
-          inDomain: true,
-        };
-      }),
-    );
+  // Keep the source file's inclusion flags, then use the same case definitions and estimator as the report.
+  const children = rows.map((r) => {
+    const c = scoreChild(childFrom({ cluster: r.cluster ?? null, oedema: r.oedema === 'y' }));
+    c.z.whz = Number(r.wfhz);
+    return c;
+  });
+  const limits = { rule: 'fixed' as const, low: {}, high: {} };
   return {
-    gam: run((z, o) => z < -2 || o),
-    sam: run((z, o) => z < -3 || o),
-    mam: run((z, o) => z >= -3 && z < -2 && !o),
+    gam: rate(children, 'wasting', 'all', limits),
+    sam: rate(children, 'wasting', 'severe', limits),
+    mam: rate(children, 'wasting', 'moderate', limits),
   };
 }
 
@@ -435,6 +431,17 @@ const zChecks: Check[] = [
     unit: 'cm',
     run: () => sdValue(must(lmsAt('muacz', 'girl', 1096)), -2),
   },
+  {
+    id: 'z29',
+    claim: 'When age and position are both missing, the WHO table switches from length to height at 87 cm.',
+    source: src(
+      'WHO anthro reference implementation',
+      'Weight-for-length and height table selection, join_on_l and join_on_h',
+      'https://github.com/WorldHealthOrganization/anthro/blob/b776d8a12b1c97369c748b561159fd2ec4f4db58/R/z-score-weight-for-lenhei.R',
+    ),
+    expected: 'length, height',
+    run: () => [86.9, 87].map((cm) => weightForHeightRow(childFrom({}), cm, 'age').table).join(', '),
+  },
 ];
 
 const columnChecks: Check[] = [
@@ -462,7 +469,8 @@ const columnChecks: Check[] = [
     claim: 'With the 87 cm rule fewer Kabul weight-for-height scores agree, showing the table rule matters.',
     source: src('nipnTK Kabul survey', 'dist.ex01.csv, column whz', KABUL_URL),
     expected: 873,
-    knownDifference: 'The file was made with the older 85 cm rule (822 of 873 match under the 87 cm rule).',
+    knownActual: 822,
+    knownDifference: 'The 85 cm rule reproduces the column. The 87 cm rule matches 822 of 873.',
     run: () =>
       kabulRows().filter((r) => {
         const s = scoreChild(
@@ -816,16 +824,13 @@ function flagCounts() {
   const num = (s: string | undefined) => (s === undefined || s === '' || s === 'NA' ? null : Number(s));
   const fixed = fixedLimits();
   const zs = rows.map((r) => ({ haz: num(r.haz), waz: num(r.waz), whz: num(r.whz) }));
-  const meanOf = (k: 'haz' | 'waz' | 'whz') => {
-    const vals = zs.map((z) => z[k]).filter((v): v is number => v !== null);
-    return vals.reduce((a, b) => a + b, 0) / vals.length;
-  };
-  const m = { haz: meanOf('haz'), waz: meanOf('waz'), whz: meanOf('whz') };
-  const smart = {
-    rule: 'survey' as const,
-    low: { haz: m.haz - 3, waz: m.waz - 3, whz: m.whz - 3 },
-    high: { haz: m.haz + 3, waz: m.waz + 3, whz: m.whz + 3 },
-  };
+  const smart = surveyLimits(
+    zs.map((z) => {
+      const child = scoreChild(childFrom({}));
+      Object.assign(child.z, z);
+      return child;
+    }),
+  );
   const code = (z: { haz: number | null; waz: number | null; whz: number | null }, lim: typeof fixed) =>
     (beyond(z.haz, 'haz', lim) ? 1 : 0) +
     (beyond(z.whz, 'whz', lim) ? 2 : 0) +

@@ -16,3 +16,11 @@ describe('proof checks', () => {
     });
   }
 });
+
+it('only treats the exact documented Kabul discrepancy as explained', async () => {
+  const check = groups.flatMap((g) => g.checks).find((c) => c.id === 'c02');
+  if (!check) throw new Error('Missing Kabul comparison');
+  for (const actual of [821, 873, Number.NaN]) {
+    expect((await runCheck({ ...check, run: () => actual })).verdict).toBe('fail');
+  }
+});

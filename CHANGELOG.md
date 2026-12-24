@@ -14,4 +14,4 @@ Initial release.
 - Interactive measuring-board ruler with folding animation and synthetic measurement-error experiment.
 - Sample-size planner reproducing ENA Manual nutrition, small-camp, mortality, and household worked examples.
 - Offline-capable web interface in English and machine-drafted French, printable A4 black-and-white report, CSV/JSON exports, and Node 20+ CLI (`check`, `tonight`, `slip`, `map`, `zscore`, `samplesize`, `batch`).
-- 113 automated ground-truth proof checks (112 match, 1 documented difference `c02`, 0 fail) runnable in CI and in the browser on `/proof`, plus 9 recorded whole-set comparisons.
+- 114 automated ground-truth proof checks (113 match, 1 documented difference `c02`, 0 fail) runnable in CI and in the browser on `/proof`, plus 9 recorded whole-set comparisons.

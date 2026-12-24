@@ -26,6 +26,7 @@ export interface Check {
   unit?: string;
   /** Known, explained disagreement with the source. Reported as "differs", never hidden, and does not fail the run. */
   knownDifference?: string;
+  knownActual?: number;
   /** Runs the real library code and returns the value to compare. */
   run: () => number | string | boolean | Promise<number | string | boolean>;
 }
@@ -69,7 +70,13 @@ export async function runCheck(check: Check): Promise<Result> {
     }
     return {
       check,
-      verdict: ok ? 'match' : check.knownDifference ? 'differs' : 'fail',
+      verdict: check.knownDifference
+        ? actual === check.knownActual
+          ? 'differs'
+          : 'fail'
+        : ok
+          ? 'match'
+          : 'fail',
       actual,
       difference,
       ms,

@@ -155,7 +155,7 @@ function MethodPage() {
           <span>
             Diagnosing or treating an individual child, assessing children aged 60 months or older or adults,
             deciding enumerator pay or dismissal, or replacing a survey manager. No nutrition epidemiologist
-            has reviewed this tool yet. See the <a href="./proof">Proof page</a> for all 113 live checks.
+            has reviewed this tool yet. See the <a href="./proof">Proof page</a> for all 114 live checks.
           </span>
         </div>
       </main>

@@ -1,7 +1,7 @@
 {
   "summary": {
-    "total": 113,
-    "match": 112,
+    "total": 114,
+    "match": 113,
     "differs": 1,
     "fail": 0,
     "error": 0
@@ -369,6 +369,19 @@
       "expected": 13.3,
       "tolerance": 0.05,
       "actual": 13.262557482002231,
+      "verdict": "match"
+    },
+    {
+      "id": "z29",
+      "claim": "When age and position are both missing, the WHO table switches from length to height at 87 cm.",
+      "source": {
+        "title": "WHO anthro reference implementation",
+        "where": "Weight-for-length and height table selection, join_on_l and join_on_h",
+        "url": "https://github.com/WorldHealthOrganization/anthro/blob/b776d8a12b1c97369c748b561159fd2ec4f4db58/R/z-score-weight-for-lenhei.R"
+      },
+      "expected": "length, height",
+      "tolerance": 0,
+      "actual": "length, height",
       "verdict": "match"
     },
     {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Browser Proof page (/proof).
- * Runs the exact same 113 checks from `src/proof/checks.ts` as `npm test` and `npm run proof`,
+ * Runs the exact same 114 checks from `src/proof/checks.ts` as `npm test` and `npm run proof`,
  * streams results onto the wooden edge, and writes `document.documentElement.dataset.proof`
  * when the run completes.
  */
@@ -97,7 +97,7 @@ function ProofPage() {
                   differs: summary.differs,
                   mismatch: summary.fail + summary.error,
                 })
-              : `${results.length} / 113`}
+              : `${results.length} / 114`}
           </output>
         </div>
 

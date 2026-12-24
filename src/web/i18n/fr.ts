@@ -444,8 +444,8 @@ export const fr: Dict = {
   proof: {
     title: 'Preuve',
     subtitle:
-      'Exécutez les 113 contrôles sur des valeurs publiées dans votre navigateur. La suite de tests exécute la même liste.',
-    runBtn: 'Lancer les 113 contrôles',
+      'Exécutez les 114 contrôles sur des valeurs publiées dans votre navigateur. La suite de tests exécute la même liste.',
+    runBtn: 'Lancer les 114 contrôles',
     running: 'Vérification en cours...',
     summary:
       '{total} contrôles : {match} concordent, {differs} écart expliqué, {mismatch} ne concordent pas.',
@@ -462,7 +462,7 @@ export const fr: Dict = {
       'Exécutées sur la machine du mainteneur car certains fichiers ne peuvent pas être republiés sous licence libre ou nécessitent R en WebAssembly.',
     thinTitle: 'Où les preuves sont minces',
     englishNote:
-      'Les intitulés détaillés des 113 contrôles ci-dessous sont en anglais afin de citer exactement les sources publiées.',
+      'Les intitulés détaillés des 114 contrôles ci-dessous sont en anglais afin de citer exactement les sources publiées.',
   },
   footer: {
     independent:

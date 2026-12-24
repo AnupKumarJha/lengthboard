@@ -2,20 +2,20 @@
 
 Every calculation in Lengthboard is checked against published numbers, independent R packages, and WHO reference tables. Nothing is claimed that cannot be re-run.
 
-## 1. Automated ground-truth checks (113 checks)
+## 1. Automated ground-truth checks (114 checks)
 
 The exact same list (`src/proof/checks.ts`) runs in `npm test`, in `npm run proof`, and in the visitor's browser on `/proof`.
 
 | Group                                  |  Checks |   Match | Differs |  Fail | Sources                                                                                       |
 | -------------------------------------- | ------: | ------: | ------: | ----: | --------------------------------------------------------------------------------------------- |
-| Z-scores and WHO tables                |      28 |      28 |       0 |     0 | WHO `anthro` unit tests; 8 WHO printed z-score PDFs                                           |
+| Z-scores and WHO tables                |      29 |      29 |       0 |     0 | WHO `anthro` unit tests; 8 WHO printed z-score PDFs                                           |
 | Whole columns from other programs      |       8 |       7 |       1 |     0 | Kabul (`nipnTK` `dist.ex01`), `mwana` (`mfaz.01`, `mfaz.02`), WebR `anthro` (2,000 children)  |
 | Last digits, shape and balance         |      24 |      24 |       0 |     0 | `nipnTK` articles (`dp`, `ad`, `sr`, `as`); SMART guide pp. 13–14; WebR `nipnTK` (60 samples) |
 | Limits, points and severity bands      |      19 |      19 |       0 |     0 | `nipnTK` (`flag.ex01`); SMART guide pp. 6, 8–9, 17–18, 23; de Onis et al. 2019 Table 1        |
 | Severe among all wasted                |      12 |      12 |       0 |     0 | SMART guide p. 25, Table 2                                                                    |
 | Rates, cluster intervals and quantiles |      14 |      14 |       0 |     0 | `mwana` (`wfhz.01`); WebR `survey` (200 surveys × 3 domains); NIST Handbook                   |
 | Sample size planner                    |       8 |       8 |       0 |     0 | ENA Manual Examples 2.2–2.4 & Annex 2 (printed pp. 64–66)                                     |
-| **Total**                              | **113** | **112** |   **1** | **0** |                                                                                               |
+| **Total**                              | **114** | **113** |   **1** | **0** |                                                                                               |
 
 ### Explained difference (`c02`)
 
@@ -63,7 +63,7 @@ Six single-constant mutations were run against the compiled library (`scripts/pr
 - Position correction `0.7` (`LYING_MINUS_STANDING` -> `0.5`) -> fails `z03`, `z07`, `z08`, `z10`, `z13`, `c07`, `c08`
 - `DAYS_PER_MONTH` `30.4375` (-> `30.4`) -> fails `z09`, `c03`, `c05`, `c06`
 - Digit preference denominator `9N` (-> `10N`) -> fails `d01`, `d02`, `d03`, `d24`
-- Weight-for-height 87 cm fallback (`cm < 87` when both age and position are missing): `c02` passes `{ table: 87 }` explicitly (`822` vs `873` under `85`), while the ageless/positionless fallback itself is not directly exercised by the 113 published checks and is covered by unit tests.
+- Changing the fallback for missing age and position from 87 cm to 85 cm breaks z29. The explicit 87 cm comparison in c02 also requires exactly 822 matches to count as the documented difference.
 
 ## 6. Where the evidence is thin
 
