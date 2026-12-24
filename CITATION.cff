@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it.
+title: Lengthboard
+abstract: Check a child nutrition survey while the children can still be measured again.
+type: software
+authors:
+  - given-names: Anup Kumar
+    family-names: Jha
+license: GPL-3.0-or-later
+version: 0.1.0
+date-released: 2026-12-24
+repository-code: https://github.com/AnupKumarJha/lengthboard

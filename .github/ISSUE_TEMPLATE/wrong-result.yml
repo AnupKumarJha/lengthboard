@@ -1,0 +1,14 @@
+name: The tool gave a wrong result
+description: The most valuable report. A confirmed case becomes a permanent check.
+labels: [wrong-result]
+body:
+  - type: textarea
+    attributes:
+      { label: What you entered, description: Paste values or attach a file. Remove anything personal first. }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What it said }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What is right, and where that is published }
+    validations: { required: true }

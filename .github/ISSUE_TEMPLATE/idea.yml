@@ -1,0 +1,16 @@
+name: Something is missing or hard to use
+description: Tell us about the work you are trying to do.
+labels: [idea]
+body:
+  - type: textarea
+    attributes:
+      {
+        label: What were you trying to do,
+        description: The real task,
+        where,
+        and with what phone or computer.,
+      }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What got in the way }
+    validations: { required: true }

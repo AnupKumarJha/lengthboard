@@ -1,0 +1,74 @@
+{
+  "name": "lengthboard",
+  "version": "0.1.0",
+  "description": "Check a child nutrition survey while the children can still be measured again.",
+  "license": "GPL-3.0-or-later",
+  "author": "Anup Kumar Jha",
+  "homepage": "https://github.com/AnupKumarJha/lengthboard#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AnupKumarJha/lengthboard.git"
+  },
+  "bugs": "https://github.com/AnupKumarJha/lengthboard/issues",
+  "keywords": [
+    "nutrition",
+    "survey",
+    "anthropometry",
+    "z-score",
+    "data-quality",
+    "plausibility",
+    "wasting",
+    "stunting",
+    "public-health"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "lengthboard": "./bin/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "files": [
+    "bin",
+    "lib",
+    "data",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY.md"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "types": "tsc --noEmit",
+    "test": "vitest run",
+    "proof": "node scripts/proof.mjs",
+    "build": "npm run build:lib && npm run build:site",
+    "build:lib": "node scripts/build-lib.mjs",
+    "build:site": "vite build && node scripts/service-worker.mjs",
+    "verify": "npm run lint && npm run types && npm run test && npm run build && npm run proof",
+    "prepare": "node scripts/build-lib.mjs --quiet",
+    "pack": "node scripts/pack-tables.mjs && node scripts/pack-data.mjs",
+    "proof:official": "node research/official/compare.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "fast-check": "^5.0.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

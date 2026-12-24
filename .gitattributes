@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+*.mp4 binary
+*.onnx binary
+*.bin binary
+# Third-party files keep their bytes, so their published hashes stay checkable.
+data/** -text
+tests/fixtures/** -text

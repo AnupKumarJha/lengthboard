@@ -1,0 +1,14 @@
+node_modules/
+dist/
+lib/
+bin/
+coverage/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env*
+.vercel/
+*.log
+data/fetched/
+research/oracle/node_modules/
