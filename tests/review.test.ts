@@ -94,8 +94,13 @@ describe('sheet boundaries', () => {
   });
 });
 
-import { findRate, tonight } from '../src/core/index.ts';
+import { findRate, households, PlanError, sampleForRate, tonight } from '../src/core/index.ts';
 
+it('refuses impossible household targets and nonfinite plan inputs', () => {
+  for (const children of [-10, 0, 1.5])
+    expect(() => households({ children, householdSize: 5, shareUnderFive: 18 })).toThrow(PlanError);
+  expect(() => sampleForRate({ rate: 12, margin: 3, deff: Infinity })).toThrow(PlanError);
+});
 describe('rate interpretation', () => {
   it('reports identical scores as zero spread and flags a team with identical readings', () => {
     const survey = analyse(

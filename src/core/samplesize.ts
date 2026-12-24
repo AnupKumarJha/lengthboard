@@ -51,7 +51,7 @@ export class PlanError extends Error {
 /** Share of children under five who are 6 to 59 months old, as the manual assumes. */
 export const SHARE_6_TO_59 = 0.9;
 /** The manual's limit between a small and a large population of children. */
-const SMALL = 10_000;
+export const SMALL_POPULATION = 10_000;
 
 /** 1.96 for a simple random sample; Student's t with one less than the number of clusters otherwise. */
 const quantile = (clusters: number | undefined): number =>
@@ -65,7 +65,7 @@ function checkShared(p: { margin: number; deff?: number; clusters?: number }, ra
   need(p.margin > 0, 'margin-not-positive');
   need(p.margin < rate, 'margin-reaches-zero');
   need(p.clusters === undefined || (Number.isInteger(p.clusters) && p.clusters >= 2), 'clusters-too-few');
-  need(p.deff === undefined || p.deff > 0, 'deff-not-positive');
+  need(p.deff === undefined || (Number.isFinite(p.deff) && p.deff > 0), 'deff-not-positive');
 }
 
 /** Things to tell the user that do not stop the calculation. */
@@ -76,11 +76,14 @@ export const planWarnings = (p: { deff?: number }): PlanProblem[] =>
 export function sampleForRate(p: RatePlan): number {
   need(p.rate > 0 && p.rate < 100, 'rate-outside');
   checkShared(p, p.rate);
-  need(p.population === undefined || p.population > 0, 'population-not-positive');
+  need(
+    p.population === undefined || (Number.isFinite(p.population) && p.population > 0),
+    'population-not-positive',
+  );
   const share = p.rate / 100;
   const margin = p.margin / 100;
   const n = (quantile(p.clusters) ** 2 * share * (1 - share) * (p.deff ?? 1)) / margin ** 2;
-  const small = p.population !== undefined && p.population < SMALL;
+  const small = p.population !== undefined && p.population < SMALL_POPULATION;
   return Math.round(small ? n / (1 + n / (p.population as number)) : n);
 }
 
@@ -88,7 +91,7 @@ export function sampleForRate(p: RatePlan): number {
 export function sampleForDeaths(p: DeathPlan): number {
   need(p.ratePer10000PerDay > 0 && p.ratePer10000PerDay < 10_000, 'rate-outside');
   checkShared(p, p.ratePer10000PerDay);
-  need(p.days > 0, 'days-not-positive');
+  need(Number.isFinite(p.days) && p.days > 0, 'days-not-positive');
   const rate = p.ratePer10000PerDay / 10_000;
   const margin = p.margin / 10_000;
   return Math.round((quantile(p.clusters) ** 2 * rate * (p.deff ?? 1)) / (margin ** 2 * p.days));
@@ -96,7 +99,10 @@ export function sampleForDeaths(p: DeathPlan): number {
 
 /** Children aged 6 to 59 months in an average household. `shareUnderFive` is in percent. */
 export function childrenPerHousehold(householdSize: number, shareUnderFive: number): number {
-  need(householdSize > 0 && shareUnderFive > 0 && shareUnderFive < 100, 'household-outside');
+  need(
+    Number.isFinite(householdSize) && householdSize > 0 && shareUnderFive > 0 && shareUnderFive < 100,
+    'household-outside',
+  );
   return householdSize * (shareUnderFive / 100) * SHARE_6_TO_59;
 }
 
@@ -116,6 +122,7 @@ export function households(p: {
   shareUnderFive: number;
   nonResponse?: number;
 }): number {
+  need(Number.isSafeInteger(p.children) && p.children > 0, 'household-outside');
   return allowForRefusals(
     p.children / childrenPerHousehold(p.householdSize, p.shareUnderFive),
     p.nonResponse ?? 0,
@@ -128,6 +135,12 @@ export function householdsFromPersons(p: {
   householdSize: number;
   nonResponse?: number;
 }): number {
-  need(p.householdSize > 0, 'household-outside');
+  need(
+    Number.isSafeInteger(p.persons) &&
+      p.persons > 0 &&
+      Number.isFinite(p.householdSize) &&
+      p.householdSize > 0,
+    'household-outside',
+  );
   return allowForRefusals(p.persons / p.householdSize, p.nonResponse ?? 0);
 }

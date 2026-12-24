@@ -14,6 +14,7 @@ import {
   householdsFromPersons,
   PlanError,
   planWarnings,
+  SMALL_POPULATION,
   sampleForDeaths,
   sampleForRate,
 } from '../core/index.ts';
@@ -28,6 +29,7 @@ function readParam(name: string, fallback: string): string {
   return new URLSearchParams(window.location.search).get(name) ?? fallback;
 }
 
+const fraction = (percent: number) => Number((percent / 100).toPrecision(12));
 function PlannerPage() {
   const [lang, setLang] = useState<Lang>(loadLang);
   const [tab, setTab] = useState<Tab>(() => {
@@ -149,7 +151,9 @@ function PlannerPage() {
   try {
     const cl = clusters.trim() ? Number(clusters) : undefined;
     const dVal = Number(deff);
-    warnings = planWarnings({ deff: dVal }).map((w) => t.planner.errors[w]);
+    warnings = planWarnings({ deff: tab === 'rate' || tab === 'deaths' ? dVal : undefined }).map(
+      (w) => t.planner.errors[w],
+    );
 
     if (tab === 'rate') {
       const r = Number(rate);
@@ -165,7 +169,7 @@ function PlannerPage() {
         nonResponse: Number(nonResponse),
       });
       const qStr = cl ? `t(0.975, ${cl - 1})` : '1.96';
-      formulaText = `n = ${qStr}² × ${(r / 100).toFixed(2)} × ${(1 - r / 100).toFixed(2)} × ${dVal} / ${(m / 100).toFixed(3)}² = ${n}`;
+      formulaText = `n = ${qStr}² × ${fraction(r)} × ${fraction(100 - r)} × ${dVal} / ${fraction(m)}² = ${n}`;
     } else if (tab === 'camp') {
       const r = Number(rate);
       const m = Number(margin);
@@ -182,7 +186,7 @@ function PlannerPage() {
         shareUnderFive: u5,
         nonResponse: Number(nonResponse),
       });
-      formulaText = `N(6–59m) = ${pop} × ${(u5 / 100).toFixed(2)} × 0.9 = ${kidsArea}; n = n0 / (1 + n0 / ${kidsArea}) = ${n}`;
+      formulaText = `N(6–59m) = ${pop} × ${fraction(u5)} × 0.9 = ${kidsArea} · n = ${kidsArea < SMALL_POPULATION ? `n₀ / (1 + n₀ / ${kidsArea})` : 'n₀'} ≈ ${n}`;
     } else if (tab === 'deaths') {
       const dr = Number(deathRate);
       const dm = Number(deathMargin);
@@ -214,7 +218,7 @@ function PlannerPage() {
       });
       primaryCount = hhCount;
       primaryUnit = t.planner.results.households;
-      formulaText = `households = ${ch} / (${hhSize} × ${(Number(under5) / 100).toFixed(2)} × 0.9) / (1 - ${(Number(nonResponse) / 100).toFixed(2)}) = ${hhCount}`;
+      formulaText = `households = ${ch} / (${hhSize} × ${fraction(Number(under5))} × 0.9) / (1 - ${fraction(Number(nonResponse))}) = ${hhCount}`;
     }
   } catch (e) {
     if (e instanceof PlanError) errorMsg = t.planner.errors[e.problem];
@@ -488,7 +492,12 @@ function PlannerPage() {
                   </p>
                 )}
                 <p class="num" style={{ marginBlock: '6px', fontSize: '14px', color: 'var(--ink-2)' }}>
-                  {formulaText}
+                  {lang === 'fr'
+                    ? formulaText
+                        .replace(/(\d)\.(?=\d)/g, '$1,')
+                        .replace('persons', 'personnes')
+                        .replace('households', 'ménages')
+                    : formulaText}
                 </p>
                 <p style={{ marginBlock: '4px 0', fontSize: '14px', color: 'var(--ink-2)' }}>
                   {t.planner.roundNote}
