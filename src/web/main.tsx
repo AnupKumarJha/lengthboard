@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { version } from '../core/index.ts';
+import { VERSION } from '../core/index.ts';
 
 // Placeholder page. The site is designed in the next step.
-render(<h1>{version}</h1>, document.getElementById('app') as HTMLElement);
+render(<h1>{VERSION}</h1>, document.getElementById('app') as HTMLElement);

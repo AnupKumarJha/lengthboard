@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * Ties reading, scoring, plausibility checks, rates, tonight's view and CSV export together.
+ * `analyse()` refuses to run on a blocked file: this is the single door to results.
+ */
+import { type PlainView, plainView, type TenChecks, tenChecks } from './checks.ts';
+import { beyond, fixedLimits, LIMITED, type Limits, surveyLimits } from './limits.ts';
+import { findRate, type Rate, rates } from './rates.ts';
+import type { Opened } from './read/mapping.ts';
+import { evenings, tonight, type UnitReport } from './tonight.ts';
+import type { LimitRule, Scored, TableRule } from './types.ts';
+import { scoreChildren } from './zscore.ts';
+
+export const VERSION = '0.1.0';
+
+/** Thrown when someone asks for results from a file whose columns or units are still in doubt. */
+export class BlockedError extends Error {
+  readonly guardIds: string[];
+  constructor(guardIds: string[]) {
+    super(`Blocked by guards: ${guardIds.join(', ')}`);
+    this.name = 'BlockedError';
+    this.guardIds = guardIds;
+  }
+}
+
+export interface SensitivityRow {
+  table: TableRule;
+  rule: LimitRule;
+  wasting: number | null;
+}
+
+export interface Survey {
+  opened: Opened;
+  scored: Scored[];
+  limits: Record<LimitRule, Limits>;
+  checks: TenChecks;
+  plain: PlainView;
+  rates: Rate[];
+  teams: UnitReport[];
+  clusters: UnitReport[];
+  dates: string[];
+  /** Children with MUAC < 115 mm or oedema, who need referral now regardless of survey quality. */
+  urgentRows: number[];
+  sensitivity: SensitivityRow[];
+  table: TableRule;
+  width: number;
+}
+
+export function analyse(
+  opened: Opened,
+  options: { table?: TableRule; width?: number; until?: string } = {},
+): Survey {
+  if (opened.blocked) {
+    throw new BlockedError(opened.guards.filter((g) => g.level === 'stop').map((g) => g.id));
+  }
+  const { table = 'age', width = 3, until } = options;
+  const scored = scoreChildren(opened.children, { table });
+  const limits: Record<LimitRule, Limits> = {
+    survey: surveyLimits(scored, width),
+    fixed: fixedLimits(),
+  };
+  const checks = tenChecks(scored, { width });
+  const plain = plainView(scored, opened.missing);
+  const allRates = rates(scored, { width });
+  const teams = tonight(scored, 'team', { until });
+  const clusters = tonight(scored, 'cluster', { until });
+  const dates = evenings(scored);
+  const urgentRows = scored
+    .filter((c) => c.oedema || (c.muacMm !== null && c.muacMm < 115))
+    .map((c) => c.row);
+
+  const hasPosition = opened.children.some((c) => c.position !== null);
+  const tablesToCheck: TableRule[] = hasPosition ? ['age', 'recorded', 87, 85] : ['age', 87, 85];
+  const sensitivity: SensitivityRow[] = [];
+  for (const t of tablesToCheck) {
+    const s = t === table ? scored : scoreChildren(opened.children, { table: t });
+    const r = t === table ? allRates : rates(s, { width });
+    for (const rule of ['survey', 'fixed'] as const) {
+      sensitivity.push({
+        table: t,
+        rule,
+        wasting: findRate(r, 'wasting', 'all', rule)?.rate ?? null,
+      });
+    }
+  }
+
+  return {
+    opened,
+    scored,
+    limits,
+    checks,
+    plain,
+    rates: allRates,
+    teams,
+    clusters,
+    dates,
+    urgentRows,
+    sensitivity,
+    table,
+    width,
+  };
+}
+
+/** Protects spreadsheet programs from interpreting exported text cells as formulas. */
+function safeCsvCell(value: string, sep: string): string {
+  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
+  if (safe.includes(sep) || safe.includes('"') || safe.includes('\n') || safe.includes('\r')) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+/** Formats scored children (plus excluded rows) as UTF-8 CSV with BOM. French uses `;` and decimal commas. */
+export function childrenToCsv(survey: Survey, lang: 'en' | 'fr' = 'en'): string {
+  const sep = lang === 'fr' ? ';' : ',';
+  const num = (v: number | null, digits?: number): string => {
+    if (v === null) return '';
+    const s = digits !== undefined ? v.toFixed(digits) : String(v);
+    return lang === 'fr' ? s.replace('.', ',') : s;
+  };
+  const header = [
+    'row',
+    'cluster',
+    'team',
+    'sex',
+    'months',
+    'kg',
+    'cm',
+    'muac_mm',
+    'oedema',
+    'cm_used',
+    'haz',
+    'waz',
+    'whz',
+    'bmiz',
+    'muacz',
+    'beyond_fixed',
+    'beyond_survey',
+    'left_out',
+  ];
+  const rows: { row: number; line: string }[] = [];
+  for (const c of survey.scored) {
+    const bf = LIMITED.filter((i) => beyond(c.z[i], i, survey.limits.fixed)).join('+');
+    const bs = LIMITED.filter((i) => beyond(c.z[i], i, survey.limits.survey)).join('+');
+    const fields = [
+      String(c.row),
+      c.cluster ?? '',
+      c.team ?? '',
+      c.sex ?? '',
+      num(c.months, 2),
+      num(c.kg),
+      num(c.cm),
+      num(c.muacMm),
+      c.oedema ? '1' : '0',
+      num(c.cmUsed),
+      num(c.z.haz, 2),
+      num(c.z.waz, 2),
+      num(c.z.whz, 2),
+      num(c.z.bmiz, 2),
+      num(c.z.muacz, 2),
+      bf,
+      bs,
+      '',
+    ];
+    rows.push({ row: c.row, line: fields.map((f) => safeCsvCell(f, sep)).join(sep) });
+  }
+  for (const ex of survey.opened.excluded) {
+    const fields = [String(ex.row), ...new Array<string>(16).fill(''), ex.reason];
+    rows.push({ row: ex.row, line: fields.map((f) => safeCsvCell(f, sep)).join(sep) });
+  }
+  rows.sort((a, b) => a.row - b.row);
+  return `\ufeff${header.join(sep)}\n${rows.map((r) => r.line).join('\n')}\n`;
+}
+
+/** Lists only rows beyond either set of limits, for checking against paper forms. */
+export function flaggedRowsToCsv(survey: Survey, lang: 'en' | 'fr' = 'en'): string {
+  const sep = lang === 'fr' ? ';' : ',';
+  const num = (v: number | null, digits?: number): string => {
+    if (v === null) return '';
+    const s = digits !== undefined ? v.toFixed(digits) : String(v);
+    return lang === 'fr' ? s.replace('.', ',') : s;
+  };
+  const header = [
+    'row',
+    'cluster',
+    'team',
+    'sex',
+    'months',
+    'kg',
+    'cm',
+    'haz',
+    'waz',
+    'whz',
+    'beyond_fixed',
+    'beyond_survey',
+  ];
+  const lines = [header.join(sep)];
+  for (const c of survey.scored) {
+    const bf = LIMITED.filter((i) => beyond(c.z[i], i, survey.limits.fixed));
+    const bs = LIMITED.filter((i) => beyond(c.z[i], i, survey.limits.survey));
+    if (bf.length === 0 && bs.length === 0) continue;
+    const fields = [
+      String(c.row),
+      c.cluster ?? '',
+      c.team ?? '',
+      c.sex ?? '',
+      num(c.months, 2),
+      num(c.kg),
+      num(c.cm),
+      num(c.z.haz, 2),
+      num(c.z.waz, 2),
+      num(c.z.whz, 2),
+      bf.join('+'),
+      bs.join('+'),
+    ];
+    lines.push(fields.map((f) => safeCsvCell(f, sep)).join(sep));
+  }
+  return `\ufeff${lines.join('\n')}\n`;
+}
