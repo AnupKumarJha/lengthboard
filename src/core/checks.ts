@@ -8,6 +8,7 @@ import { type DigitTest, evenOnly, finerThanTenths, lastDigits } from './digits.
 import { beyond, fixedLimits, LIMITED, surveyLimits, within } from './limits.ts';
 import { chi2Of, chi2Upper, type Moments, moments, normalCdf } from './stats.ts';
 import type { IndexKey, Scored } from './types.ts';
+import { clusterName } from './types.ts';
 
 export type CheckKey =
   | 'flagged'
@@ -199,6 +200,9 @@ function digits(
 }
 
 function shape(key: 'spread' | 'skew' | 'kurtosis', values: number[]): CheckResult {
+  // Identical values have a defined SD of zero even though their standardized moments are undefined.
+  if (key === 'spread' && values.length >= 4 && values.every((x) => x === values[0]))
+    return { ...blank(key), value: 0, points: pointsFor(key, 0), n: values.length };
   const m = moments(values);
   if (!m) return blank(key, values.length === 0 ? 'no-column' : 'too-few');
   const value = key === 'spread' ? m.sd : key === 'skew' ? m.skew : m.excessKurtosis;
@@ -220,7 +224,8 @@ export function casesPerCluster(children: readonly Scored[]): Map<string, number
   const out = new Map<string, number>();
   for (const c of children) {
     if (c.cluster === null || c.z.whz === null) continue;
-    out.set(c.cluster, (out.get(c.cluster) ?? 0) + (c.z.whz < -2 ? 1 : 0));
+    const name = clusterName(c) as string;
+    out.set(name, (out.get(name) ?? 0) + (c.z.whz < -2 ? 1 : 0));
   }
   return out;
 }

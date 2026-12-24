@@ -14,11 +14,13 @@ import {
   childFrom,
   childrenInArea,
   childrenToCsv,
+  clusterName,
   findRate,
   guessMapping,
   households,
   householdsFromPersons,
   lastDigits,
+  MAX_INPUT_BYTES,
   type Mapping,
   openSheet,
   PlanError,
@@ -49,7 +51,7 @@ Usage:
   lengthboard slip FILE        tonight's blind re-measurement list [--day DATE | --clusters 7,8] [--key OUT.csv]
   lengthboard map FILE         print the guessed column mapping as JSON (edit and pass to --map)
   lengthboard zscore           one child --sex boy|girl --months M --cm H --kg W [--position lying|standing] [--muac MM] [--oedema]
-  lengthboard samplesize       --rate R --margin M [--deff D] [--clusters C] [--household H --under5 U --nonresponse N] [--population N]
+  lengthboard samplesize       --rate R --margin M [--deff D] [--clusters C] [--household H --under5 U --nonresponse N] [--population N (children, or total people if --under5 is set)]
   lengthboard batch FOLDER     one summary CSV row per survey file in FOLDER
 
 Options:
@@ -69,7 +71,7 @@ Utilisation :
   lengthboard slip FICHIER     fiche de remesure à l'aveugle [--day DATE | --clusters 7,8] [--key SORTIE.csv]
   lengthboard map FICHIER      affiche la correspondance devinée des colonnes en JSON
   lengthboard zscore           un enfant --sex boy|girl --months M --cm H --kg W [--position lying|standing] [--muac MM] [--oedema]
-  lengthboard samplesize       --rate R --margin M [--deff D] [--clusters C] [--household H --under5 U --nonresponse N] [--population N]
+  lengthboard samplesize       --rate R --margin M [--deff D] [--clusters C] [--household H --under5 U --nonresponse N] [--population N (children, or total people if --under5 is set)]
   lengthboard batch DOSSIER    une ligne CSV par fichier d'enquête dans DOSSIER
 
 Codes de sortie : 0 terminé · 1 fichier illisible · 2 bloqué (colonnes ou unités douteuses) · 64 erreur d'utilisation.
@@ -87,7 +89,11 @@ function parseArgs(argv: string[]): { positionals: string[]; flags: Record<strin
       } else {
         const key = a.slice(2);
         const next = argv[i + 1];
-        if (next !== undefined && !next.startsWith('-')) {
+        if (
+          !['json', 'oedema', 'help', 'version'].includes(key) &&
+          next !== undefined &&
+          !next.startsWith('-')
+        ) {
           flags[key] = next;
           i++;
         } else {
@@ -112,9 +118,9 @@ const str = (flags: Record<string, string | boolean>, key: string): string | und
 
 const num = (flags: Record<string, string | boolean>, key: string): number | undefined => {
   const s = str(flags, key);
-  if (s === undefined) return undefined;
-  const n = Number(s);
-  return Number.isFinite(n) ? n : undefined;
+  if (s === undefined && !(key in flags)) return undefined;
+  if (!s?.trim() || !Number.isFinite(Number(s))) throw new UsageError(`Expected a number for --${key}.`);
+  return Number(s);
 };
 
 function parseTable(raw: string | undefined): TableRule {
@@ -129,20 +135,28 @@ function parseAges(raw: string | undefined): [number, number] {
   if (!raw) return [6, 60];
   const m = /^(\d+)-(\d+)$/.exec(raw);
   if (!m) throw new UsageError(`Invalid --ages "${raw}". Use e.g. 6-59 or 0-59.`);
+  if (Number(m[1]) > Number(m[2]) || Number(m[2]) >= 60)
+    throw new UsageError('Choose ages within 0–59 months.');
   return [Number(m[1]), Number(m[2]) + 1];
 }
 
 class UsageError extends Error {}
 
-function loadInput(filePath: string, mapPath?: string, ages?: [number, number]) {
+function inputBytes(filePath: string) {
   let bytes: Uint8Array;
   try {
+    if (statSync(filePath).size > MAX_INPUT_BYTES) throw new ReadError('too-large');
     bytes = readFileSync(filePath);
   } catch (e) {
+    if (e instanceof ReadError) throw e;
     throw new ReadError(e instanceof Error ? 'not-a-table' : 'empty');
   }
-  const fingerprint = sha256Hex(bytes);
+  return bytes;
+}
+function loadInput(filePath: string, mapPath?: string, ages?: [number, number]) {
+  const bytes = inputBytes(filePath);
   const sheets = readFile(bytes, basename(filePath));
+  const fingerprint = sha256Hex(bytes);
   const sheet = sheets[0];
   if (!sheet) throw new ReadError('empty');
   const mapping: Mapping = mapPath
@@ -157,7 +171,7 @@ function fmtNum(x: number, dp: number, lang: Lang): string {
   return lang === 'fr' ? s.replace('.', ',') : s;
 }
 
-function fmtRateCell(rate: Rate['estimate'], lang: Lang, blindNote?: boolean): string {
+function fmtRateCell(rate: Rate['estimate'], lang: Lang): string {
   if (!rate) return '—';
   const ofWord = lang === 'fr' ? 'sur' : 'of';
   const toWord = lang === 'fr' ? 'à' : 'to';
@@ -165,7 +179,7 @@ function fmtRateCell(rate: Rate['estimate'], lang: Lang, blindNote?: boolean): s
   const cnt = `${String(rate.cases).padStart(3)} ${ofWord} ${rate.n}`;
   if (rate.n < 30) return cnt;
   if (rate.cases === 0 && rate.upperIfNone !== null) {
-    return `${cnt}   ${upTo} ${fmtNum(rate.upperIfNone * 100, 1, lang)}%${blindNote ? '' : ''}`;
+    return `${cnt}   ${upTo} ${fmtNum(rate.upperIfNone * 100, 1, lang)}%`;
   }
   const pct = `${fmtNum(rate.rate * 100, 1, lang)}%`.padStart(6);
   if (!rate.interval) return `${cnt}  ${pct}`;
@@ -180,9 +194,17 @@ function tableLabel(table: TableRule, lang: Lang): string {
   return `${table} cm`;
 }
 
+function referral(rows: number[], lang: Lang): string {
+  const note =
+    lang === 'fr'
+      ? 'Vérifiez sans délai l’orientation selon le protocole local (PB < 115 mm à 6–59 mois ou œdèmes bilatéraux, vérifier les âges inconnus). Lignes'
+      : 'Check referrals urgently under local protocols (MUAC < 115 mm at 6–59 months or bilateral oedema, verify unknown ages). Rows';
+  return `${note} ${rows.join(', ')}`;
+}
+
 function formatCheckText(file: string, fingerprint: string, survey: Survey, lang: Lang): string {
   const lines: string[] = [];
-  const clusters = new Set(survey.scored.map((c) => c.cluster).filter(Boolean)).size;
+  const clusters = new Set(survey.scored.map(clusterName).filter(Boolean)).size;
   const teams = new Set(survey.scored.map((c) => c.team).filter(Boolean)).size;
   const clusterStr =
     clusters > 0
@@ -210,7 +232,7 @@ function formatCheckText(file: string, fingerprint: string, survey: Survey, lang
     );
   } else {
     lines.push(
-      `${basename(file)}   ${survey.opened.rowsRead} rows read, ${survey.scored.length} children aged 6 to 59 months, ${clusterStr}, ${teamStr}`,
+      `${basename(file)}   ${survey.opened.rowsRead} rows read, ${survey.scored.length} children analysed, ${clusterStr}, ${teamStr}`,
     );
     lines.push(
       `fingerprint ${fingerprint.slice(0, 16)}   lengthboard ${VERSION}   weight-for-height table: ${tableLabel(survey.table, lang)}`,
@@ -231,31 +253,27 @@ function formatCheckText(file: string, fingerprint: string, survey: Survey, lang
       const hi = fmtNum(survey.limits.survey.high.whz, 2, lang);
       if (lang === 'fr') {
         lines.push(
-          `  Les limites autour de la moyenne vont de ${lo} à ${hi}, aucun enfant ne peut donc compter comme sévèrement émacié.`,
+          `  Les limites autour de la moyenne vont de ${lo} à ${hi}, ce qui exclut tous les scores inférieurs à −3. Les œdèmes restent comptés.`,
         );
-        if (fixedSam) {
+        if (fixedSam && fixedSam.n < 30) lines.push(`  Limites fixes : ${fmtRateCell(fixedSam, lang)}`);
+        else if (fixedSam) {
           lines.push(
             `  Avec les limites fixes il y a ${fixedSam.cases} enfants sévèrement émaciés (${fmtNum(fixedSam.rate * 100, 1, lang)} %).`,
           );
         }
       } else {
         lines.push(
-          `  Limits around this survey's average run from ${lo} to ${hi}, so no child can count as severely wasted.`,
+          `  Limits around this survey's average run from ${lo} to ${hi}, excluding all scores below −3. Oedema still counts.`,
         );
-        if (fixedSam) {
+        if (fixedSam && fixedSam.n < 30) lines.push(`  Fixed limits: ${fmtRateCell(fixedSam, lang)}`);
+        else if (fixedSam) {
           lines.push(
             `  With the fixed limits there are ${fixedSam.cases} severely wasted children (${fmtNum(fixedSam.rate * 100, 1, lang)}%).`,
           );
         }
       }
     }
-    if (survey.urgentRows.length > 0) {
-      lines.push(
-        lang === 'fr'
-          ? `  ${survey.urgentRows.length} enfants ont un périmètre brachial < 115 mm ou des œdèmes (lignes ${survey.urgentRows.slice(0, 15).join(', ')}). Vérifiez qu'ils ont été référés.`
-          : `  ${survey.urgentRows.length} children have an arm under 115 mm or swelling (rows ${survey.urgentRows.slice(0, 15).join(', ')}). Check that each was referred.`,
-      );
-    }
+    if (survey.urgentRows.length) lines.push(referral(survey.urgentRows, lang));
   }
 
   lines.push('');
@@ -282,12 +300,28 @@ function formatCheckText(file: string, fingerprint: string, survey: Survey, lang
     } else {
       const sEst = findRate(survey.rates, key, sev, 'survey');
       const fEst = findRate(survey.rates, key, sev, 'fixed');
-      const mid = fmtRateCell(sEst, lang, bs.severeImpossible);
+      const mid = fmtRateCell(sEst, lang);
       const midCol = mid.length >= 34 ? `${mid}  ` : mid.padEnd(36);
       lines.push(`${label.padEnd(26)}${midCol}${fmtRateCell(fEst, lang)}`);
     }
   }
 
+  const df = survey.rates.find((r) => r.estimate)?.estimate?.df;
+  if (df !== undefined && df < 10)
+    lines.push(
+      df < 1
+        ? lang === 'fr'
+          ? 'Pas d’intervalle, degrés de liberté insuffisants.'
+          : 'No interval, insufficient degrees of freedom.'
+        : lang === 'fr'
+          ? 'Peu de grappes, intervalles approximatifs.'
+          : 'Few clusters, treat intervals as rough.',
+    );
+  lines.push(
+    lang === 'fr'
+      ? 'Si aucun cas, la borne suppose des tirages indépendants. PB de 6 à 59 mois, selon le protocole local. Aucun diagnostic individuel.'
+      : 'Zero-case bounds assume independent draws. MUAC at 6–59 months, check local protocols. No individual diagnosis.',
+  );
   // Sensitivity line across table rules
   const grouped = new Map<TableRule, { survey?: number | null; fixed?: number | null }>();
   for (const s of survey.sensitivity) {
@@ -312,8 +346,8 @@ function formatCheckText(file: string, fingerprint: string, survey: Survey, lang
   });
   lines.push(
     lang === 'fr'
-      ? `  Intervalles à 95 % ajustés pour les grappes. Émaciation selon la table : ${sensParts.join(', ')}`
-      : `  95% ranges allow for clusters. Wasting by table rule: ${sensParts.join(', ')}`,
+      ? `  Intervalles à 95 % selon le plan indiqué. Émaciation selon la table : ${sensParts.join(', ')}`
+      : `  95% ranges use the mapped design. Wasting by table rule: ${sensParts.join(', ')}`,
   );
 
   // Ten checks
@@ -447,7 +481,7 @@ function formatTonightLines(
     for (const f of u.findings) {
       if (f.level === 'maybe') maybeCount++;
       if (f.level !== 'first') continue;
-      const own = survey.scored.filter((c) => c[by] === u.unit);
+      const own = survey.scored.filter((c) => (by === 'cluster' ? clusterName(c) : c.team) === u.unit);
       let desc = '';
       if (f.test === 'digitsHeight') {
         const d = lastDigits(
@@ -511,11 +545,36 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
   if (!cmd || flags.help) return { code: 0, stdout: `${lang === 'fr' ? HELP_FR : HELP_EN}\n`, stderr: '' };
 
   try {
+    const options: Record<string, string> = {
+      map: '',
+      check: 'map table ages csv',
+      tonight: 'map by until',
+      slip: 'map day clusters key',
+      zscore: 'sex months cm kg muac position table oedema',
+      samplesize: 'rate margin deff clusters household under5 nonresponse population deaths days',
+      batch: 'table',
+    };
+    const allowed = new Set(['json', 'lang', ...(options[cmd] ?? '').split(' ')]);
+    for (const [key, v] of Object.entries(flags)) {
+      if (!allowed.has(key)) throw new UsageError(`Unknown option --${key} for ${cmd}.`);
+      if (key === 'json' || key === 'oedema') {
+        if (v !== true) throw new UsageError(`--${key} takes no value.`);
+      } else if (typeof v !== 'string' || !v.trim()) throw new UsageError(`Missing value for --${key}.`);
+      if (
+        (key === 'day' || key === 'until') &&
+        typeof v === 'string' &&
+        (!/^\d{4}-\d{2}-\d{2}$/.test(v) ||
+          !Number.isFinite(Date.parse(v)) ||
+          new Date(v).toISOString().slice(0, 10) !== v)
+      )
+        throw new UsageError(`Invalid --${key}. Use YYYY-MM-DD.`);
+    }
+    if (flags.day && flags.clusters) throw new UsageError('Choose either --day or --clusters.');
     switch (cmd) {
       case 'map': {
         const file = positionals[1];
         if (!file) throw new UsageError('map requires a FILE argument.');
-        const bytes = readFileSync(file);
+        const bytes = inputBytes(file);
         const sheet = readFile(bytes, basename(file))[0];
         if (!sheet) throw new ReadError('empty');
         return { code: 0, stdout: `${JSON.stringify(guessMapping(sheet), null, 2)}\n`, stderr: '' };
@@ -547,12 +606,18 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
         const survey = analyse(opened, { until });
         const by: 'team' | 'cluster' =
           byFlag === 'team' || byFlag === 'cluster' ? byFlag : survey.teams.length > 0 ? 'team' : 'cluster';
-        const units = tonight(survey.scored, by, { until });
-        if (asJson) return { code: 0, stdout: `${JSON.stringify(units, null, 2)}\n`, stderr: '' };
+        const scope = until
+          ? survey.scored.filter((c) => c.measured !== null && c.measured <= until)
+          : survey.scored;
+        const units = tonight(scope, by);
+        const urgent = new Set(survey.urgentRows);
+        const rows = scope.filter((c) => urgent.has(c.row)).map((c) => c.row);
+        const warning = rows.length ? `${referral(rows, lang)}\n` : '';
+        if (asJson) return { code: 0, stdout: `${JSON.stringify(units, null, 2)}\n`, stderr: warning };
         const header = until ? `${basename(file)} (${until})\n` : `${basename(file)}\n`;
         return {
           code: 0,
-          stdout: `${header}${formatTonightLines(units, survey, by, lang).join('\n')}\n`,
+          stdout: `${header}${warning}${formatTonightLines(units, { ...survey, scored: scope }, by, lang).join('\n')}\n`,
           stderr: '',
         };
       }
@@ -570,7 +635,7 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
         let scopeRows: number[];
         if (clusterFilter && clusterFilter.length > 0) {
           const set = new Set(clusterFilter);
-          scopeRows = survey.scored.filter((c) => c.cluster !== null && set.has(c.cluster)).map((c) => c.row);
+          scopeRows = survey.scored.filter((c) => set.has(clusterName(c) ?? '')).map((c) => c.row);
         } else if (day) {
           scopeRows = survey.scored.filter((c) => c.measured === day).map((c) => c.row);
         } else {
@@ -581,7 +646,7 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
             const by = survey.teams.length > 0 ? 'team' : 'cluster';
             const names = new Set(flaggedUnits.map((u) => u.unit));
             scopeRows = survey.scored
-              .filter((c) => c[by] !== null && names.has(c[by] as string))
+              .filter((c) => names.has((by === 'cluster' ? clusterName(c) : c.team) ?? ''))
               .map((c) => c.row);
           } else {
             scopeRows = survey.scored.map((c) => c.row);
@@ -589,7 +654,11 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
         }
         const dayNum = day ? Number(day.replace(/-/g, '')) : 0;
         const seed = seedFrom(fingerprint) ^ dayNum;
-        const result = remeasureSlip(survey.scored, scopeRows, seed);
+        const result = remeasureSlip(
+          day ? survey.scored.filter((c) => c.measured !== null && c.measured <= day) : survey.scored,
+          scopeRows,
+          seed,
+        );
         const keyOut = str(flags, 'key');
         if (keyOut) {
           const keyLines = [
@@ -628,6 +697,10 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
         const kg = num(flags, 'kg');
         const muac = num(flags, 'muac');
         const posRaw = str(flags, 'position');
+        if (posRaw && posRaw !== 'lying' && posRaw !== 'standing')
+          throw new UsageError('Use --position lying or standing.');
+        if (months !== undefined && (months < 0 || months >= 60))
+          throw new UsageError('Choose an age below 60 months.');
         const position = posRaw === 'lying' || posRaw === 'standing' ? posRaw : null;
         const table = parseTable(str(flags, 'table'));
         const scored = scoreChild(
@@ -663,7 +736,13 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
         const hhSize = num(flags, 'household');
         const under5 = num(flags, 'under5');
         const nonResponse = num(flags, 'nonresponse') ?? 0;
+        if (flags.nonresponse !== undefined && hhSize === undefined)
+          throw new UsageError('--nonresponse needs --household.');
+        if (deaths === undefined && hhSize !== undefined && under5 === undefined)
+          throw new UsageError('--household needs --under5.');
         if (deaths !== undefined) {
+          if (rate !== undefined || flags.population !== undefined || under5 !== undefined)
+            throw new UsageError('Choose one planning mode.');
           const days = num(flags, 'days');
           if (margin === undefined || days === undefined) {
             throw new UsageError('samplesize --deaths requires --margin and --days.');
@@ -685,6 +764,7 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
             stderr: '',
           };
         }
+        if (flags.days !== undefined) throw new UsageError('--days needs --deaths.');
         if (rate === undefined || margin === undefined) {
           throw new UsageError('samplesize requires --rate and --margin (or --deaths, --margin and --days).');
         }
@@ -739,8 +819,8 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
                 filename,
                 'ok',
                 s.scored.length,
-                ws ? (ws.rate * 100).toFixed(1) : '',
-                wf ? (wf.rate * 100).toFixed(1) : '',
+                ws && ws.n >= 30 ? (ws.rate * 100).toFixed(1) : '',
+                wf && wf.n >= 30 ? (wf.rate * 100).toFixed(1) : '',
                 s.checks.total ?? '',
                 s.checks.band ?? '',
                 '',

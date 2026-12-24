@@ -29,6 +29,7 @@ const index = { wasting: 'whz', stunting: 'haz', underweight: 'waz' } as const;
  * A child with swelling of both feet counts as severely wasted and underweight, whatever the measurements.
  */
 export function caseOf(child: Scored, key: RateKey, severity: Severity, limits: Limits): 0 | 1 | null {
+  if (key === 'wastingArm' && child.months !== null && (child.months < 6 || child.months >= 60)) return null;
   let wasted: boolean;
   let severe: boolean;
   if (key !== 'stunting' && child.oedema) {
@@ -53,6 +54,14 @@ export function rate(
   severity: Severity,
   limits: Limits,
 ): Estimate | null {
+  // Oedema alone cannot establish an arm-based prevalence when nobody had an arm measurement.
+  if (
+    key === 'wastingArm' &&
+    !children.some((c) => c.muacMm !== null && (c.months === null || (c.months >= 6 && c.months < 60)))
+  )
+    return null;
+  if ((key === 'wasting' || key === 'underweight') && !children.some((c) => c.z[index[key]] !== null))
+    return null;
   return estimate(
     children.map((c) => ({
       x: caseOf(c, key, severity, limits),

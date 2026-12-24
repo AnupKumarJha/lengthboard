@@ -213,7 +213,7 @@ export function readXlsx(bytes: Uint8Array): Sheet[] {
   const loaded = new Set<string>();
   [...workbook.matchAll(/<sheet\s([^>]*)>/g)].forEach((m, i) => {
     const attributes = m[1] as string;
-    const path = targets.get(attribute(attributes, 'id') ?? '') ?? 'xl/worksheets/sheet' + (i + 1) + '.xml';
+    const path = targets.get(attribute(attributes, 'id') ?? '') ?? `xl/worksheets/sheet${i + 1}.xml`;
     if (loaded.has(path)) throw new ReadError('damaged');
     loaded.add(path);
     const xml = part(path);

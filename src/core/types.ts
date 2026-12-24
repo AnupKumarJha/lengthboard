@@ -50,3 +50,9 @@ export interface Scored extends Child {
   cmUsed: number | null;
   z: ZScores;
 }
+
+/** A survey may restart cluster numbering within each stratum. Use the same units in checks and on slips. */
+export function clusterName(c: Pick<Child, 'stratum' | 'cluster'>): string | null {
+  if (c.cluster === null || c.stratum === null) return c.cluster;
+  return [c.stratum, c.cluster].map((part) => part.replaceAll('/', '//')).join(' / ');
+}

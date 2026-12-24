@@ -9,6 +9,7 @@ import { mulberry32, shuffle } from './random.ts';
 import { moments } from './stats.ts';
 import { byName } from './tonight.ts';
 import type { IndexKey, Scored, Sex, ZScores } from './types.ts';
+import { clusterName } from './types.ts';
 
 /** The measurement that looks doubtful. `unclear` when the scores do not single one out. */
 export type Suspect = 'height' | 'weight' | 'age' | 'unclear';
@@ -84,7 +85,7 @@ export function remeasureSlip(
   for (const c of all) {
     if (!wanted.has(c.row)) continue;
     rowOf.set(c.row, c);
-    const name = c.cluster ?? '';
+    const name = clusterName(c) ?? '';
     let own = clusters.get(name);
     if (!own) {
       own = { flagged: [], others: [] };
@@ -116,7 +117,9 @@ export function remeasureSlip(
     key.push(...shuffle([...(clusters.get(name)?.flagged ?? []), ...random], uniform));
   });
   const slip = key.map(({ row }): SlipRow => {
-    const { cluster, team, label, sex, months } = rowOf.get(row) as Scored;
+    const child = rowOf.get(row) as Scored;
+    const cluster = clusterName(child);
+    const { team, label, sex, months } = child;
     return { row, cluster, team, label, sex, months };
   });
   return { slip, key };

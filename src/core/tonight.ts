@@ -7,6 +7,7 @@ import { type DigitUnit, evenOnly, lastDigits } from './digits.ts';
 import { beyond, surveyLimits } from './limits.ts';
 import { binomialUpper, chi2Lower, chi2Upper, holm, moments } from './stats.ts';
 import type { Scored } from './types.ts';
+import { clusterName } from './types.ts';
 
 export type TonightTest = 'flags' | 'wide' | 'alike' | 'digitsWeight' | 'digitsHeight' | 'digitsMuac';
 
@@ -76,7 +77,7 @@ export function tonight(
 
   const units = new Map<string, Scored[]>();
   for (const c of soFar) {
-    const name = c[by];
+    const name = by === 'cluster' ? clusterName(c) : c.team;
     if (name === null) continue;
     const list = units.get(name);
     if (list) list.push(c);
@@ -91,7 +92,7 @@ export function tonight(
     const report: UnitReport = {
       unit,
       n: own.length,
-      clusters: [...new Set(own.map((c) => c.cluster).filter((c): c is string => c !== null))].sort(byName),
+      clusters: [...new Set(own.map(clusterName).filter((c): c is string => c !== null))].sort(byName),
       tooFew: own.length < minimum,
       findings: [],
       meanWhz: kept.length > 0 ? kept.reduce((a, b) => a + b, 0) / kept.length : null,
@@ -127,8 +128,9 @@ function testsOf(
       p: binomialUpper(flags, known.length, 0.025),
       large: flags / known.length > 0.025,
     });
-    const m = moments(kept);
-    if (m) {
+    const m =
+      kept.length >= minimum && kept.every((x) => x === kept[0]) ? { n: kept.length, sd: 0 } : moments(kept);
+    if (m && m.n >= minimum) {
       const df = m.n - 1;
       const squares = df * m.sd ** 2;
       // Children in one place normally spread between 0.9 and 1.1 around their average, so those are the values to beat.

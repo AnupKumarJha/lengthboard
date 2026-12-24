@@ -5,7 +5,7 @@
  */
 import { type PlainView, plainView, type TenChecks, tenChecks } from './checks.ts';
 import { beyond, fixedLimits, LIMITED, type Limits, surveyLimits } from './limits.ts';
-import { findRate, type Rate, rates } from './rates.ts';
+import { ARM_SEVERE, findRate, type Rate, rates } from './rates.ts';
 import type { Opened } from './read/mapping.ts';
 import { evenings, tonight, type UnitReport } from './tonight.ts';
 import type { LimitRule, Scored, TableRule } from './types.ts';
@@ -27,6 +27,7 @@ export interface SensitivityRow {
   table: TableRule;
   rule: LimitRule;
   wasting: number | null;
+  n: number;
 }
 
 export interface Survey {
@@ -39,7 +40,7 @@ export interface Survey {
   teams: UnitReport[];
   clusters: UnitReport[];
   dates: string[];
-  /** Children with MUAC < 115 mm or oedema, who need referral now regardless of survey quality. */
+  /** Children with MUAC < 115 mm or oedema, for referral verification under local protocols. */
   urgentRows: number[];
   sensitivity: SensitivityRow[];
   table: TableRule;
@@ -66,7 +67,9 @@ export function analyse(
   const clusters = tonight(scored, 'cluster', { until });
   const dates = evenings(scored);
   const urgentRows = scored
-    .filter((c) => c.oedema || (c.muacMm !== null && c.muacMm < 115))
+    .filter(
+      (c) => c.oedema || (c.muacMm !== null && c.muacMm < ARM_SEVERE && (c.months === null || c.months >= 6)),
+    )
     .map((c) => c.row);
 
   const hasPosition = opened.children.some((c) => c.position !== null);
@@ -76,10 +79,12 @@ export function analyse(
     const s = t === table ? scored : scoreChildren(opened.children, { table: t });
     const r = t === table ? allRates : rates(s, { width });
     for (const rule of ['survey', 'fixed'] as const) {
+      const est = findRate(r, 'wasting', 'all', rule);
       sensitivity.push({
         table: t,
         rule,
-        wasting: findRate(r, 'wasting', 'all', rule)?.rate ?? null,
+        n: est?.n ?? 0,
+        wasting: est && est.n >= 30 ? est.rate : null,
       });
     }
   }

@@ -386,7 +386,7 @@ const KNOWN_SEX_PAIRS: readonly [string, string][] = [
   ['g', 'f'],
 ];
 
-function detectSexCodes(sheet: Sheet, startRow: number, col: number | undefined): Record<string, Sex> {
+export function detectSexCodes(sheet: Sheet, startRow: number, col: number | undefined): Record<string, Sex> {
   if (col === undefined) return {};
   const counts = new Map<string, number>();
   for (let i = startRow; i < sheet.rows.length; i++) {
@@ -453,6 +453,10 @@ export function applyRepair(mapping: Mapping, repair: Repair, answer?: string): 
       return next;
     }
     case 'sexBoy': {
+      if (repair.codes.length === 1 && answer === '') {
+        next.sexCodes = { [repair.codes[0] as string]: 'girl' };
+        return next;
+      }
       const boy = answer ? cleanCode(answer) : repair.codes[0];
       if (boy) {
         const mapped: Record<string, Sex> = {};
@@ -867,8 +871,8 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
       level: 'stop',
       rows: [],
       count: unknownSexRows,
-      repair: { kind: 'sexBoy', codes: topCodes },
-      facts: { a: topCodes[0] ?? '', b: topCodes[1] ?? '' },
+      repair: sexCounts.size > 2 ? null : { kind: 'sexBoy', codes: topCodes },
+      facts: { codes: sexCounts.size, a: topCodes[0] ?? '', b: topCodes[1] ?? '' },
     });
   }
 
@@ -1355,6 +1359,20 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
     }
   }
 
+  const incompleteDesign = children.filter(
+    (c) =>
+      (cols.cluster !== undefined && c.cluster === null) ||
+      (cols.stratum !== undefined && c.stratum === null),
+  );
+  if (incompleteDesign.length)
+    guards.push({
+      id: 'G15',
+      level: 'stop',
+      rows: incompleteDesign.slice(0, 20).map((c) => c.row),
+      count: incompleteDesign.length,
+      repair: null,
+      facts: { reason: 'incomplete-design' },
+    });
   // G15: no cluster column.
   if (cols.cluster === undefined) {
     guards.push({
