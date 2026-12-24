@@ -5,8 +5,7 @@ export const en = {
   switchLangLabel: 'FR — Passer en français',
   brand: 'Lengthboard',
   tagline: 'Check a child nutrition survey while the children can still be measured again.',
-  intro:
-    'For child nutrition survey managers: check measurement quality, teams and rates offline. Nothing leaves your device.',
+  intro: 'For nutrition survey managers: check measurement quality, teams and rates offline.',
   openSurvey: 'Open a survey',
   close: 'Close',
   nav: {

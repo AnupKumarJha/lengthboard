@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { groups } from '../src/proof/checks.ts';
 import { lintChecks, runCheck } from '../src/proof/harness.ts';

@@ -7,8 +7,7 @@ export const fr: Dict = {
   switchLangLabel: 'EN — Switch to English',
   brand: 'Lengthboard',
   tagline: 'Vérifiez une enquête nutritionnelle tant que les enfants peuvent encore être remesurés.',
-  intro:
-    "Pour les responsables d'enquêtes nutritionnelles : vérifiez la qualité des mesures, les équipes et les taux hors ligne. Rien ne quitte votre appareil.",
+  intro: "Pour les responsables d'enquêtes nutritionnelles : vérifiez mesures, équipes et taux hors ligne.",
   openSurvey: 'Ouvrir une enquête',
   close: 'Fermer',
   nav: {

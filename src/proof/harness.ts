@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * The proof harness. The same list of checks runs in three places: the test suite, the command line
  * (`npm run proof`) and the Proof page in a visitor's own browser. What you see on the page is what CI runs.

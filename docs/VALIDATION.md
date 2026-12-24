@@ -23,7 +23,7 @@ Check `c02` compares Lengthboard's 87 cm weight-for-height table rule against th
 
 ## 2. Whole-set comparisons (recorded on 2026-12-24)
 
-These 9 large checks run locally against files that cannot be redistributed under an open-source licence (`npm run proof:official`) or require WebAssembly R (`cd research/oracle && npm run oracle`). Only counts and largest differences are recorded in `data/checks/sets.json`:
+These 9 large checks run locally against files that cannot be redistributed under an open-source licence (`npm run proof:official`) or require WebAssembly R (`cd research/oracle && npm ci && npm run oracle`). Only counts and largest differences are recorded in `data/checks/sets.json`:
 
 | Set    | Compared against                                                                       | Result                                                                                                                                                | Notes                                                                      |
 | ------ | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |

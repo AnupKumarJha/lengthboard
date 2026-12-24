@@ -57,7 +57,7 @@ import {
 const WHO_IND =
   'https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators';
 const ANTHRO_TESTS =
-  'https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat';
+  'https://github.com/WorldHealthOrganization/anthro/blob/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat';
 const SMART_GUIDE =
   'https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf';
 const ENA_MANUAL = 'https://smartmethodology.org/wp-content/uploads/2014/11/ENA-Manual.pdf';

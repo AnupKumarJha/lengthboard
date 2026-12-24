@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Runs the ground-truth checks and prints a table. `npm run proof -- --json` writes docs/proof-results.json as well.
 import { writeFileSync } from 'node:fs';
 import { runAll, summarise } from '../lib/harness.js';

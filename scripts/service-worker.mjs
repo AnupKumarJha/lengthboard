@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Runs after the site is built. Writes dist/sw.js, which keeps a copy of every file so the site works
 // with no connection after the first visit, and makes every page register it.
 import { createHash } from 'node:crypto';
