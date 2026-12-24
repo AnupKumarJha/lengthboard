@@ -1,0 +1,1480 @@
+{
+  "summary": {
+    "total": 113,
+    "match": 112,
+    "differs": 1,
+    "fail": 0,
+    "error": 0
+  },
+  "results": [
+    {
+      "id": "z01",
+      "claim": "A boy of 44 days and 50 cm has the height-for-age score from WHO tests.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscore-length-for-age.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscore-length-for-age.R"
+      },
+      "expected": -3.29,
+      "tolerance": 0,
+      "actual": -3.29,
+      "verdict": "match"
+    },
+    {
+      "id": "z02",
+      "claim": "A girl of 1,522 days and 17 kg has the weight-for-age score from WHO tests.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscore-weight-for-age.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscore-weight-for-age.R"
+      },
+      "expected": 0.24,
+      "tolerance": 0,
+      "actual": 0.24,
+      "verdict": "match"
+    },
+    {
+      "id": "z03",
+      "claim": "A short boy aged 987 days measured lying is adjusted by 0.7 cm.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": -6.09,
+      "tolerance": 0,
+      "actual": -6.09,
+      "verdict": "match"
+    },
+    {
+      "id": "z04",
+      "claim": "The same boy falls beyond the fixed height-for-age limits.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": true,
+      "tolerance": 0,
+      "actual": true,
+      "verdict": "match"
+    },
+    {
+      "id": "z05",
+      "claim": "An 8-month-old baby recorded standing keeps the recorded length of 60.0 cm.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": 60,
+      "tolerance": 0,
+      "actual": 60,
+      "verdict": "match"
+    },
+    {
+      "id": "z06",
+      "claim": "The same 8-month-old baby gets height-for-age -4.81.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": -4.81,
+      "tolerance": 0.01,
+      "actual": -4.81,
+      "verdict": "match"
+    },
+    {
+      "id": "z07",
+      "claim": "At 9 months, standing adds 0.7 cm to reach 60.7 cm.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": 60.7,
+      "tolerance": 0,
+      "actual": 60.7,
+      "verdict": "match"
+    },
+    {
+      "id": "z08",
+      "claim": "The same 9-month-old baby gets height-for-age -5.02.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": -5.02,
+      "tolerance": 0.01,
+      "actual": -5.02,
+      "verdict": "match"
+    },
+    {
+      "id": "z09",
+      "claim": "A 24-month-old girl of 77.5 cm has height-for-age -2.55.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": -2.55,
+      "tolerance": 0,
+      "actual": -2.55,
+      "verdict": "match"
+    },
+    {
+      "id": "z10",
+      "claim": "At 730 days standing, 100 cm is adjusted to 100.7 cm.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": 100.7,
+      "tolerance": 0,
+      "actual": 100.7,
+      "verdict": "match"
+    },
+    {
+      "id": "z11",
+      "claim": "At 800 days standing, 100 cm is unchanged.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": 100,
+      "tolerance": 0,
+      "actual": 100,
+      "verdict": "match"
+    },
+    {
+      "id": "z12",
+      "claim": "At 730 days lying, 100 cm is unchanged.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": 100,
+      "tolerance": 0,
+      "actual": 100,
+      "verdict": "match"
+    },
+    {
+      "id": "z13",
+      "claim": "At 800 days lying, 100 cm is adjusted to 99.3 cm.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscores.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscores.R"
+      },
+      "expected": 99.3,
+      "tolerance": 0,
+      "actual": 99.3,
+      "verdict": "match"
+    },
+    {
+      "id": "z14",
+      "claim": "A 1-day-old girl weighing 10.37 kg is beyond the fixed weight-for-age limits.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscore-weight-for-age.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscore-weight-for-age.R"
+      },
+      "expected": true,
+      "tolerance": 0,
+      "actual": true,
+      "verdict": "match"
+    },
+    {
+      "id": "z15",
+      "claim": "A 1-day-old girl with BMI 25 is beyond the fixed BMI-for-age limits.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscore-bmi-for-age.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscore-bmi-for-age.R"
+      },
+      "expected": true,
+      "tolerance": 0,
+      "actual": true,
+      "verdict": "match"
+    },
+    {
+      "id": "z16",
+      "claim": "At 60.0 months, weight-for-height is not computed.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscore-weight-for-lenhei.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscore-weight-for-lenhei.R"
+      },
+      "expected": "none",
+      "tolerance": 0,
+      "actual": "none",
+      "verdict": "match"
+    },
+    {
+      "id": "z17",
+      "claim": "At 59.99 months, weight-for-height is still computed.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscore-weight-for-lenhei.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscore-weight-for-lenhei.R"
+      },
+      "expected": true,
+      "tolerance": 0,
+      "actual": true,
+      "verdict": "match"
+    },
+    {
+      "id": "z18",
+      "claim": "Swelling of both feet removes the BMI-for-age score.",
+      "source": {
+        "title": "WHO anthro R package test suite",
+        "where": "test-zscore-bmi-for-age.R",
+        "url": "https://github.com/WorldHealthOrganization/anthro/tree/b776d8a12b1c97369c748b561159fd2ec4f4db58/tests/testthat/test-zscore-bmi-for-age.R"
+      },
+      "expected": "none",
+      "tolerance": 0,
+      "actual": "none",
+      "verdict": "match"
+    },
+    {
+      "id": "z19",
+      "claim": "WHO table: boys -3 SD weight at 65.0 cm standing height is 5.9 kg.",
+      "source": {
+        "title": "WHO weight-for-height table (boys 2-5 y)",
+        "where": "row 65.0 cm, -3 SD",
+        "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/weight-for-length-height/wfh-boys-2-5-zscores.pdf?sfvrsn=66c3e6fe_9"
+      },
+      "expected": 5.9,
+      "tolerance": 0.05,
+      "actual": 5.867894610880713,
+      "verdict": "match"
+    },
+    {
+      "id": "z20",
+      "claim": "WHO table: boys -2 SD weight at 85.0 cm standing height is 10.0 kg.",
+      "source": {
+        "title": "WHO weight-for-height table (boys 2-5 y)",
+        "where": "row 85.0 cm, -2 SD",
+        "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/weight-for-length-height/wfh-boys-2-5-zscores.pdf?sfvrsn=66c3e6fe_9"
+      },
+      "expected": 10,
+      "tolerance": 0.05,
+      "actual": 9.958971607526376,
+      "verdict": "match"
+    },
+    {
+      "id": "z21",
+      "claim": "WHO table: boys +3 SD weight at 85.0 cm standing height is 15.1 kg.",
+      "source": {
+        "title": "WHO weight-for-height table (boys 2-5 y)",
+        "where": "row 85.0 cm, +3 SD",
+        "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/weight-for-length-height/wfh-boys-2-5-zscores.pdf?sfvrsn=66c3e6fe_9"
+      },
+      "expected": 15.1,
+      "tolerance": 0.05,
+      "actual": 15.073656390230731,
+      "verdict": "match"
+    },
+    {
+      "id": "z22",
+      "claim": "WHO table: girls -3 SD weight at 100.0 cm standing height is 11.7 kg.",
+      "source": {
+        "title": "WHO weight-for-height table (girls 2-5 y)",
+        "where": "row 100.0 cm, -3 SD",
+        "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/weight-for-length-height/wfh-girls-2-5-zscores.pdf?sfvrsn=3dc8f085_9"
+      },
+      "expected": 11.7,
+      "tolerance": 0.05,
+      "actual": 11.74699772247351,
+      "verdict": "match"
+    },
+    {
+      "id": "z23",
+      "claim": "WHO table: boys -2 SD weight at 45.0 cm lying length is 2.0 kg.",
+      "source": {
+        "title": "WHO weight-for-length table (boys 0-2 y)",
+        "where": "row 45.0 cm, -2 SD",
+        "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/weight-for-length-height/wfl-boys-0-2-zscores.pdf?sfvrsn=f8e6ec4f_9"
+      },
+      "expected": 2,
+      "tolerance": 0.05,
+      "actual": 2.043084583835745,
+      "verdict": "match"
+    },
+    {
+      "id": "z24",
+      "claim": "WHO table: girls +2 SD weight at 60.0 cm lying length is 7.1 kg.",
+      "source": {
+        "title": "WHO weight-for-length table (girls 0-2 y)",
+        "where": "row 60.0 cm, +2 SD",
+        "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/weight-for-length-height/wfl-girls-0-2-zscores.pdf?sfvrsn=9d1afef2_9"
+      },
+      "expected": 7.1,
+      "tolerance": 0.05,
+      "actual": 7.099354066980274,
+      "verdict": "match"
+    },
+    {
+      "id": "z25",
+      "claim": "WHO table: boys -2 SD height at 4 years (day 1,461) is 94.9 cm.",
+      "source": {
+        "title": "WHO height-for-age table (boys 2-5 y)",
+        "where": "4 years, -2 SD",
+        "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/length-height-for-age/hfa_boys_2_5_zscoresba2ba0820f064f4abf5915abac01e894.pdf?sfvrsn=4d77e340_9"
+      },
+      "expected": 94.9,
+      "tolerance": 0.05,
+      "actual": 94.93918978599999,
+      "verdict": "match"
+    },
+    {
+      "id": "z26",
+      "claim": "WHO table: girls -2 SD length at 12 months (day 365) is 68.9 cm.",
+      "source": {
+        "title": "WHO length-for-age table (girls 0-2 y)",
+        "where": "12 months, -2 SD",
+        "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/length-height-for-age/lfa_girls_0_2_zscores.pdf?sfvrsn=af7d2671_11"
+      },
+      "expected": 68.9,
+      "tolerance": 0.05,
+      "actual": 68.85563905800001,
+      "verdict": "match"
+    },
+    {
+      "id": "z27",
+      "claim": "WHO table: boys -3 SD weight at 3 years (day 1,096) is 10.0 kg.",
+      "source": {
+        "title": "WHO weight-for-age table (boys 0-5 y)",
+        "where": "3 years, -3 SD",
+        "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/weight-for-age/wfa-boys-0-5-zscores.pdf?sfvrsn=be07c977_11"
+      },
+      "expected": 10,
+      "tolerance": 0.05,
+      "actual": 10.017659792893337,
+      "verdict": "match"
+    },
+    {
+      "id": "z28",
+      "claim": "WHO table: girls -2 SD arm circumference at 3 years (day 1,096) is 13.3 cm.",
+      "source": {
+        "title": "WHO arm-circumference-for-age table (girls 3 mo-5 y)",
+        "where": "3 years, -2 SD",
+        "url": "https://cdn.who.int/media/docs/default-source/child-growth/child-growth-standards/indicators/arm-circumference-for-age/acfa_girls_3_5_zscores.pdf?sfvrsn=42dfdbfe_10"
+      },
+      "expected": 13.3,
+      "tolerance": 0.05,
+      "actual": 13.262557482002231,
+      "verdict": "match"
+    },
+    {
+      "id": "c01",
+      "claim": "All 873 weight-for-height scores in the Kabul survey match under the 85 cm table rule.",
+      "source": {
+        "title": "nipnTK Kabul survey",
+        "where": "dist.ex01.csv, column whz",
+        "url": "https://github.com/nutriverse/nipnTK/blob/742b86c468b376462aaefbd8c66d4d08bed0e7a2/data-raw/dist.ex01.csv"
+      },
+      "expected": 873,
+      "tolerance": 0,
+      "actual": 873,
+      "verdict": "match"
+    },
+    {
+      "id": "c02",
+      "claim": "With the 87 cm rule fewer Kabul weight-for-height scores agree, showing the table rule matters.",
+      "source": {
+        "title": "nipnTK Kabul survey",
+        "where": "dist.ex01.csv, column whz",
+        "url": "https://github.com/nutriverse/nipnTK/blob/742b86c468b376462aaefbd8c66d4d08bed0e7a2/data-raw/dist.ex01.csv"
+      },
+      "expected": 873,
+      "tolerance": 0,
+      "actual": 822,
+      "verdict": "differs"
+    },
+    {
+      "id": "c03",
+      "claim": "Largest height-for-age difference against the Kabul file is at most 0.02.",
+      "source": {
+        "title": "nipnTK Kabul survey",
+        "where": "dist.ex01.csv, column haz",
+        "url": "https://github.com/nutriverse/nipnTK/blob/742b86c468b376462aaefbd8c66d4d08bed0e7a2/data-raw/dist.ex01.csv"
+      },
+      "expected": 0,
+      "tolerance": 0.02,
+      "actual": 0.020000000000000018,
+      "verdict": "match"
+    },
+    {
+      "id": "c04",
+      "claim": "Largest weight-for-age difference against the Kabul file is at most 0.01.",
+      "source": {
+        "title": "nipnTK Kabul survey",
+        "where": "dist.ex01.csv, column waz",
+        "url": "https://github.com/nutriverse/nipnTK/blob/742b86c468b376462aaefbd8c66d4d08bed0e7a2/data-raw/dist.ex01.csv"
+      },
+      "expected": 0,
+      "tolerance": 0.01,
+      "actual": 0.010000000000000231,
+      "verdict": "match"
+    },
+    {
+      "id": "c05",
+      "claim": "667 arm-circumference-for-age scores match mwana dataset mfaz.01 within 0.002.",
+      "source": {
+        "title": "mwana dataset mfaz.01",
+        "where": "column mfaz (667 rows)",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 0,
+      "tolerance": 0.002,
+      "actual": 0.0012371944938588397,
+      "verdict": "match"
+    },
+    {
+      "id": "c06",
+      "claim": "303 arm-circumference-for-age scores match mwana dataset mfaz.02 within 0.002.",
+      "source": {
+        "title": "mwana dataset mfaz.02",
+        "where": "column mfaz (303 rows)",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 0,
+      "tolerance": 0.002,
+      "actual": 0.0010733040967656482,
+      "verdict": "match"
+    },
+    {
+      "id": "c07",
+      "claim": "2,000 invented children match WHO R anthro across all five z-scores.",
+      "source": {
+        "title": "R WebAssembly oracle (WHO anthro)",
+        "where": "2,000 deterministic children, excluding the lying-minus-0.7 binary floor boundary",
+        "url": "https://github.com/AnupKumarJha/lengthboard/tree/main/research/oracle"
+      },
+      "expected": 0,
+      "tolerance": 0,
+      "actual": 0,
+      "verdict": "match"
+    },
+    {
+      "id": "c08",
+      "claim": "The same 2,000 invented children have missing z-scores in the exact same places as WHO R anthro.",
+      "source": {
+        "title": "R WebAssembly oracle (WHO anthro)",
+        "where": "missingness across 10,000 score slots",
+        "url": "https://github.com/AnupKumarJha/lengthboard/tree/main/research/oracle"
+      },
+      "expected": 0,
+      "tolerance": 0,
+      "actual": 0,
+      "verdict": "match"
+    },
+    {
+      "id": "d01",
+      "claim": "Weight digit preference score in the West Africa example is 11.86.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dp.ex01 weight",
+        "url": "https://nutriverse.io/nipnTK/articles/dp.html"
+      },
+      "expected": 11.86,
+      "tolerance": 0,
+      "actual": 11.86,
+      "verdict": "match"
+    },
+    {
+      "id": "d02",
+      "claim": "Height digit preference score in the West Africa example is 22.77.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dp.ex01 height",
+        "url": "https://nutriverse.io/nipnTK/articles/dp.html"
+      },
+      "expected": 22.77,
+      "tolerance": 0,
+      "actual": 22.77,
+      "verdict": "match"
+    },
+    {
+      "id": "d03",
+      "claim": "Arm circumference digit preference score in Kabul is 13.08.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dist.ex01 muac",
+        "url": "https://nutriverse.io/nipnTK/articles/dp.html"
+      },
+      "expected": 13.08,
+      "tolerance": 0,
+      "actual": 13.08,
+      "verdict": "match"
+    },
+    {
+      "id": "d04",
+      "claim": "Skewness of Kabul arm circumference matches nipnTK (0.0525).",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dist.ex01 muac skewness",
+        "url": "https://nutriverse.io/nipnTK/articles/ad.html"
+      },
+      "expected": 0.0525,
+      "tolerance": 0,
+      "actual": 0.0525,
+      "verdict": "match"
+    },
+    {
+      "id": "d05",
+      "claim": "Skewness of Kabul height-for-age matches nipnTK (0.3074).",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dist.ex01 haz skewness",
+        "url": "https://nutriverse.io/nipnTK/articles/ad.html"
+      },
+      "expected": 0.3074,
+      "tolerance": 0,
+      "actual": 0.3074,
+      "verdict": "match"
+    },
+    {
+      "id": "d06",
+      "claim": "Skewness of Kabul weight-for-age matches nipnTK (-0.0128).",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dist.ex01 waz skewness",
+        "url": "https://nutriverse.io/nipnTK/articles/ad.html"
+      },
+      "expected": -0.0128,
+      "tolerance": 0,
+      "actual": -0.0128,
+      "verdict": "match"
+    },
+    {
+      "id": "d07",
+      "claim": "Skewness of Kabul weight-for-height matches nipnTK (0.0823).",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dist.ex01 whz skewness",
+        "url": "https://nutriverse.io/nipnTK/articles/ad.html"
+      },
+      "expected": 0.0823,
+      "tolerance": 0,
+      "actual": 0.0823,
+      "verdict": "match"
+    },
+    {
+      "id": "d08",
+      "claim": "Excess kurtosis of Kabul arm circumference matches nipnTK (-0.2412).",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dist.ex01 muac kurtosis",
+        "url": "https://nutriverse.io/nipnTK/articles/ad.html"
+      },
+      "expected": -0.2412,
+      "tolerance": 0,
+      "actual": -0.2412,
+      "verdict": "match"
+    },
+    {
+      "id": "d09",
+      "claim": "Excess kurtosis of Kabul height-for-age matches nipnTK (0.2074).",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dist.ex01 haz kurtosis",
+        "url": "https://nutriverse.io/nipnTK/articles/ad.html"
+      },
+      "expected": 0.2074,
+      "tolerance": 0,
+      "actual": 0.2074,
+      "verdict": "match"
+    },
+    {
+      "id": "d10",
+      "claim": "Excess kurtosis of Kabul weight-for-age matches nipnTK (0.1805).",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dist.ex01 waz kurtosis",
+        "url": "https://nutriverse.io/nipnTK/articles/ad.html"
+      },
+      "expected": 0.1805,
+      "tolerance": 0,
+      "actual": 0.1805,
+      "verdict": "match"
+    },
+    {
+      "id": "d11",
+      "claim": "Excess kurtosis of Kabul weight-for-height matches nipnTK (0.7528).",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "dist.ex01 whz kurtosis",
+        "url": "https://nutriverse.io/nipnTK/articles/ad.html"
+      },
+      "expected": 0.7528,
+      "tolerance": 0,
+      "actual": 0.7528,
+      "verdict": "match"
+    },
+    {
+      "id": "d12",
+      "claim": "Standard error of skewness for 873 children is 0.0828.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "standard error of skewness, n = 873",
+        "url": "https://nutriverse.io/nipnTK/articles/ad.html"
+      },
+      "expected": 0.0828,
+      "tolerance": 0,
+      "actual": 0.0828,
+      "verdict": "match"
+    },
+    {
+      "id": "d13",
+      "claim": "Sex ratio chi-square against census share (438 boys, 435 girls) is 0.5225.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "sexRatioTest with continuity correction",
+        "url": "https://nutriverse.io/nipnTK/articles/sr.html"
+      },
+      "expected": 0.5225,
+      "tolerance": 0,
+      "actual": 0.5225,
+      "verdict": "match"
+    },
+    {
+      "id": "d14",
+      "claim": "Sex ratio p value against census share is 0.4698.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "sexRatioTest p value",
+        "url": "https://nutriverse.io/nipnTK/articles/sr.html"
+      },
+      "expected": 0.4698,
+      "tolerance": 0,
+      "actual": 0.4698,
+      "verdict": "match"
+    },
+    {
+      "id": "d15",
+      "claim": "Age ratio chi-square (405 younger, 468 older) is 0.0531.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "ageRatioTest with continuity correction",
+        "url": "https://nutriverse.io/nipnTK/articles/as.html"
+      },
+      "expected": 0.0531,
+      "tolerance": 0,
+      "actual": 0.0531,
+      "verdict": "match"
+    },
+    {
+      "id": "d16",
+      "claim": "Age ratio p value (405 younger, 468 older) is 0.8178.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "ageRatioTest p value",
+        "url": "https://nutriverse.io/nipnTK/articles/as.html"
+      },
+      "expected": 0.8178,
+      "tolerance": 0,
+      "actual": 0.8178,
+      "verdict": "match"
+    },
+    {
+      "id": "d17",
+      "claim": "Sex ratio p value for the SMART demonstration survey (229 boys, 212 girls) is 0.418.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 14",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 0.418,
+      "tolerance": 0,
+      "actual": 0.418,
+      "verdict": "match"
+    },
+    {
+      "id": "d18",
+      "claim": "Age ratio p value for the SMART demonstration survey (200 younger, 241 older) is 0.802.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 14",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 0.802,
+      "tolerance": 0,
+      "actual": 0.802,
+      "verdict": "match"
+    },
+    {
+      "id": "d19",
+      "claim": "Out of 441 children, 102.3 are expected in the 6-17 month band.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 13",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 102.3,
+      "tolerance": 0.05,
+      "actual": 102.3201856148492,
+      "verdict": "match"
+    },
+    {
+      "id": "d20",
+      "claim": "Out of 441 children, 47.1 are expected in the 54-59 month band.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 13",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 47.1,
+      "tolerance": 0.05,
+      "actual": 47.06728538283062,
+      "verdict": "match"
+    },
+    {
+      "id": "d21",
+      "claim": "Five-band age test for all children (80, 120, 109, 85, 47) gives p = 0.020.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 14",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 0.02,
+      "tolerance": 0,
+      "actual": 0.02,
+      "verdict": "match"
+    },
+    {
+      "id": "d22",
+      "claim": "Five-band age test for boys (39, 70, 61, 37, 22) gives p = 0.003.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 14",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 0.003,
+      "tolerance": 0,
+      "actual": 0.003,
+      "verdict": "match"
+    },
+    {
+      "id": "d23",
+      "claim": "Five-band age test for girls (41, 50, 48, 48, 25) gives p = 0.762.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 14",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 0.762,
+      "tolerance": 0,
+      "actual": 0.762,
+      "verdict": "match"
+    },
+    {
+      "id": "d24",
+      "claim": "60 invented samples match R nipnTK on digit score, skewness and kurtosis.",
+      "source": {
+        "title": "R WebAssembly oracle (nipnTK)",
+        "where": "60 deterministic samples",
+        "url": "https://github.com/AnupKumarJha/lengthboard/tree/main/research/oracle"
+      },
+      "expected": 0,
+      "tolerance": 1e-9,
+      "actual": 7.993605777301127e-15,
+      "verdict": "match"
+    },
+    {
+      "id": "l01",
+      "claim": "In the 786-row flagging example, 35 children fall beyond the fixed limits.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "flag.ex01 WHO limits total",
+        "url": "https://nutriverse.io/nipnTK/articles/flagging.html"
+      },
+      "expected": 35,
+      "tolerance": 0,
+      "actual": 35,
+      "verdict": "match"
+    },
+    {
+      "id": "l02",
+      "claim": "Of those, 9 fall beyond fixed limits on height-for-age only.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "flag.ex01 WHO code 1",
+        "url": "https://nutriverse.io/nipnTK/articles/flagging.html"
+      },
+      "expected": 9,
+      "tolerance": 0,
+      "actual": 9,
+      "verdict": "match"
+    },
+    {
+      "id": "l03",
+      "claim": "Of those, 12 fall beyond fixed limits on weight-for-height only.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "flag.ex01 WHO code 2",
+        "url": "https://nutriverse.io/nipnTK/articles/flagging.html"
+      },
+      "expected": 12,
+      "tolerance": 0,
+      "actual": 12,
+      "verdict": "match"
+    },
+    {
+      "id": "l04",
+      "claim": "In the same 786 rows, 126 children fall beyond limits around the survey average.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "flag.ex01 SMART limits total",
+        "url": "https://nutriverse.io/nipnTK/articles/flagging.html"
+      },
+      "expected": 126,
+      "tolerance": 0,
+      "actual": 126,
+      "verdict": "match"
+    },
+    {
+      "id": "l05",
+      "claim": "Of those, 59 fall beyond survey-average limits on height-for-age only.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "flag.ex01 SMART code 1",
+        "url": "https://nutriverse.io/nipnTK/articles/flagging.html"
+      },
+      "expected": 59,
+      "tolerance": 0,
+      "actual": 59,
+      "verdict": "match"
+    },
+    {
+      "id": "l06",
+      "claim": "Of those, 4 fall beyond survey-average limits on all three indices.",
+      "source": {
+        "title": "nipnTK documentation",
+        "where": "flag.ex01 SMART code 7",
+        "url": "https://nutriverse.io/nipnTK/articles/flagging.html"
+      },
+      "expected": 4,
+      "tolerance": 0,
+      "actual": 4,
+      "verdict": "match"
+    },
+    {
+      "id": "l07",
+      "claim": "The ten checks give 16 points for the SMART demonstration survey.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 6 summary table",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 16,
+      "tolerance": 0,
+      "actual": 16,
+      "verdict": "match"
+    },
+    {
+      "id": "l08",
+      "claim": "Sixteen points falls in the acceptable band.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 6 summary table",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": "acceptable",
+      "tolerance": 0,
+      "actual": "acceptable",
+      "verdict": "match"
+    },
+    {
+      "id": "l09",
+      "claim": "At a 3 SD cut and spread 1.0, 1 child in 741 is cut on one side by chance.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "pp. 8-9",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 741,
+      "tolerance": 0,
+      "actual": 741,
+      "verdict": "match"
+    },
+    {
+      "id": "l10",
+      "claim": "At a 3 SD cut and spread 1.1, 1 child in 313 is cut on one side by chance.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "pp. 8-9",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 313,
+      "tolerance": 0,
+      "actual": 313,
+      "verdict": "match"
+    },
+    {
+      "id": "l11",
+      "claim": "At a 3 SD cut and spread 1.2, 1 child in 161 is cut on one side by chance.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "pp. 8-9",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 161,
+      "tolerance": 0,
+      "actual": 161,
+      "verdict": "match"
+    },
+    {
+      "id": "l12",
+      "claim": "At a 3.5 SD cut and spread 1.1, 1 child in 1,367 is cut on one side by chance.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "pp. 8-9",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 1367,
+      "tolerance": 0,
+      "actual": 1367,
+      "verdict": "match"
+    },
+    {
+      "id": "l13",
+      "claim": "Calculated wasting rate from mean -1.12 and spread 1.55 is 28.5%.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 18",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 28.5,
+      "tolerance": 0,
+      "actual": 28.5,
+      "verdict": "match"
+    },
+    {
+      "id": "l14",
+      "claim": "With spread set to 1.0, the same mean (-1.12) gives 18.9%.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 17",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 18.9,
+      "tolerance": 0,
+      "actual": 18.9,
+      "verdict": "match"
+    },
+    {
+      "id": "l15",
+      "claim": "Calculated rate from mean -1.15 and spread 1.20 is 24.0% (23.9% from rounded inputs).",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 18",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 24,
+      "tolerance": 0.15,
+      "actual": 23.9,
+      "verdict": "match"
+    },
+    {
+      "id": "l16",
+      "claim": "Calculated rate from mean -1.17 and spread 1.11 is 22.8% (22.7% from rounded inputs).",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 18",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 22.8,
+      "tolerance": 0.15,
+      "actual": 22.7,
+      "verdict": "match"
+    },
+    {
+      "id": "l17",
+      "claim": "Index of dispersion 1.16 across 33 clusters gives p near 0.239.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 23 (33 clusters is our inference fitting all six printed pairs)",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 0.239,
+      "tolerance": 0.007,
+      "actual": 0.245,
+      "verdict": "match"
+    },
+    {
+      "id": "l18",
+      "claim": "Index of dispersion 1.79 across 33 clusters gives p near 0.004.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 23 (33 clusters is our inference fitting all six printed pairs)",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 0.004,
+      "tolerance": 0.001,
+      "actual": 0.004,
+      "verdict": "match"
+    },
+    {
+      "id": "l19",
+      "claim": "A wasting rate of 7.4% is classified as medium by de Onis et al. 2019.",
+      "source": {
+        "title": "de Onis et al. 2019",
+        "where": "Table 1",
+        "url": "https://doi.org/10.1017/S1368980018002434"
+      },
+      "expected": "medium",
+      "tolerance": 0,
+      "actual": "medium",
+      "verdict": "match"
+    },
+    {
+      "id": "r01",
+      "claim": "With average 0.0 and spread 0.8 there are 70.2 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 70.2,
+      "tolerance": 0,
+      "actual": 70.2,
+      "verdict": "match"
+    },
+    {
+      "id": "r02",
+      "claim": "With average 0.0 and spread 1.0 there are 16.9 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 16.9,
+      "tolerance": 0,
+      "actual": 16.9,
+      "verdict": "match"
+    },
+    {
+      "id": "r03",
+      "claim": "With average 0.0 and spread 1.2 there are 7.7 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 7.7,
+      "tolerance": 0,
+      "actual": 7.7,
+      "verdict": "match"
+    },
+    {
+      "id": "r04",
+      "claim": "With average -0.7 and spread 0.8 there are 25.8 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 25.8,
+      "tolerance": 0,
+      "actual": 25.8,
+      "verdict": "match"
+    },
+    {
+      "id": "r05",
+      "claim": "With average -0.7 and spread 1.0 there are 9.0 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 9,
+      "tolerance": 0,
+      "actual": 9,
+      "verdict": "match"
+    },
+    {
+      "id": "r06",
+      "claim": "With average -0.7 and spread 1.2 there are 5.0 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 5,
+      "tolerance": 0,
+      "actual": 5,
+      "verdict": "match"
+    },
+    {
+      "id": "r07",
+      "claim": "With average -1.4 and spread 0.8 there are 10.0 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 10,
+      "tolerance": 0,
+      "actual": 10,
+      "verdict": "match"
+    },
+    {
+      "id": "r08",
+      "claim": "With average -1.4 and spread 1.0 there are 5.0 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 5,
+      "tolerance": 0,
+      "actual": 5,
+      "verdict": "match"
+    },
+    {
+      "id": "r09",
+      "claim": "With average -1.4 and spread 1.2 there are 3.4 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 3.4,
+      "tolerance": 0,
+      "actual": 3.4,
+      "verdict": "match"
+    },
+    {
+      "id": "r10",
+      "claim": "With average -2.0 and spread 0.8 there are 4.7 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 4.7,
+      "tolerance": 0,
+      "actual": 4.7,
+      "verdict": "match"
+    },
+    {
+      "id": "r11",
+      "claim": "With average -2.0 and spread 1.0 there are 3.2 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 3.2,
+      "tolerance": 0,
+      "actual": 3.2,
+      "verdict": "match"
+    },
+    {
+      "id": "r12",
+      "claim": "With average -2.0 and spread 1.2 there are 2.5 wasted children for each severely wasted one.",
+      "source": {
+        "title": "SMART Plausibility Check (Oct 2015)",
+        "where": "p. 25, Table 2",
+        "url": "https://smartmethodology.org/wp-content/uploads/2015/11/SMART_Plausibility-Check-2015.pdf"
+      },
+      "expected": 2.5,
+      "tolerance": 0,
+      "actual": 2.5,
+      "verdict": "match"
+    },
+    {
+      "id": "e01",
+      "claim": "In the 303-row cluster survey (wfhz.01), 22 children are wasted.",
+      "source": {
+        "title": "mwana test suite",
+        "where": "test-prev-wasting-wfhz.R, wfhz.01",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 22,
+      "tolerance": 0,
+      "actual": 22,
+      "verdict": "match"
+    },
+    {
+      "id": "e02",
+      "claim": "Wasting rate in wfhz.01 is 7.4%.",
+      "source": {
+        "title": "mwana test suite",
+        "where": "test-prev-wasting-wfhz.R, wfhz.01",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 7.4,
+      "tolerance": 0,
+      "actual": 7.4,
+      "verdict": "match"
+    },
+    {
+      "id": "e03",
+      "claim": "Older linear lower limit for wfhz.01 wasting is 3.5%.",
+      "source": {
+        "title": "mwana test suite",
+        "where": "test-prev-wasting-wfhz.R, wfhz.01",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 3.5,
+      "tolerance": 0,
+      "actual": 3.5,
+      "verdict": "match"
+    },
+    {
+      "id": "e04",
+      "claim": "Older linear upper limit for wfhz.01 wasting is 11.3%.",
+      "source": {
+        "title": "mwana test suite",
+        "where": "test-prev-wasting-wfhz.R, wfhz.01",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 11.3,
+      "tolerance": 0,
+      "actual": 11.3,
+      "verdict": "match"
+    },
+    {
+      "id": "e05",
+      "claim": "Severe wasting rate in wfhz.01 is 0.3%.",
+      "source": {
+        "title": "mwana test suite",
+        "where": "test-prev-wasting-wfhz.R, wfhz.01",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 0.3,
+      "tolerance": 0,
+      "actual": 0.3,
+      "verdict": "match"
+    },
+    {
+      "id": "e06",
+      "claim": "Older linear lower limit for severe wasting in wfhz.01 goes below zero (-0.3%).",
+      "source": {
+        "title": "mwana test suite",
+        "where": "test-prev-wasting-wfhz.R, wfhz.01",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": -0.3,
+      "tolerance": 0,
+      "actual": -0.3,
+      "verdict": "match"
+    },
+    {
+      "id": "e07",
+      "claim": "Older linear upper limit for severe wasting in wfhz.01 is 1.0%.",
+      "source": {
+        "title": "mwana test suite",
+        "where": "test-prev-wasting-wfhz.R, wfhz.01",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 1,
+      "tolerance": 0,
+      "actual": 1,
+      "verdict": "match"
+    },
+    {
+      "id": "e08",
+      "claim": "Moderate wasting rate in wfhz.01 is 7.0%.",
+      "source": {
+        "title": "mwana test suite",
+        "where": "test-prev-wasting-wfhz.R, wfhz.01",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 7,
+      "tolerance": 0,
+      "actual": 7,
+      "verdict": "match"
+    },
+    {
+      "id": "e09",
+      "claim": "Older linear lower limit for moderate wasting in wfhz.01 is 3.1%.",
+      "source": {
+        "title": "mwana test suite",
+        "where": "test-prev-wasting-wfhz.R, wfhz.01",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 3.1,
+      "tolerance": 0,
+      "actual": 3.1,
+      "verdict": "match"
+    },
+    {
+      "id": "e10",
+      "claim": "Older linear upper limit for moderate wasting in wfhz.01 is 11.0%.",
+      "source": {
+        "title": "mwana test suite",
+        "where": "test-prev-wasting-wfhz.R, wfhz.01",
+        "url": "https://github.com/mphimo/mwana/blob/c909067631f643e98c72a692f470ceaa508e7008/tests/testthat/test-prev-wasting-wfhz.R"
+      },
+      "expected": 11,
+      "tolerance": 0,
+      "actual": 11,
+      "verdict": "match"
+    },
+    {
+      "id": "e11",
+      "claim": "200 invented stratified cluster surveys match R survey on rate, standard error and design effect.",
+      "source": {
+        "title": "R WebAssembly oracle (survey)",
+        "where": "200 surveys x all/boys/girls",
+        "url": "https://github.com/AnupKumarJha/lengthboard/tree/main/research/oracle"
+      },
+      "expected": 0,
+      "tolerance": 1e-9,
+      "actual": 1.0658141036401503e-14,
+      "verdict": "match"
+    },
+    {
+      "id": "e12",
+      "claim": "The same 200 surveys match R survey on both logit and linear 95% ranges.",
+      "source": {
+        "title": "R WebAssembly oracle (survey)",
+        "where": "200 surveys x all/boys/girls (df > 1)",
+        "url": "https://github.com/AnupKumarJha/lengthboard/tree/main/research/oracle"
+      },
+      "expected": 0,
+      "tolerance": 0.000001,
+      "actual": 5.63235036388221e-9,
+      "verdict": "match"
+    },
+    {
+      "id": "e13",
+      "claim": "Student t quantile at 0.975 with 29 degrees of freedom is 2.045.",
+      "source": {
+        "title": "NIST/SEMATECH Engineering Statistics Handbook",
+        "where": "Section 1.3.6.7.2, df = 29",
+        "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda3672.htm"
+      },
+      "expected": 2.045,
+      "tolerance": 0.0005,
+      "actual": 2.0452296421327016,
+      "verdict": "match"
+    },
+    {
+      "id": "e14",
+      "claim": "Chi-square upper 5% point with 9 degrees of freedom is 16.919.",
+      "source": {
+        "title": "NIST/SEMATECH Engineering Statistics Handbook",
+        "where": "Section 1.3.6.7.4, df = 9",
+        "url": "https://www.itl.nist.gov/div898/handbook/eda/section3/eda3674.htm"
+      },
+      "expected": 16.919,
+      "tolerance": 0.0005,
+      "actual": 16.91897760462045,
+      "verdict": "match"
+    },
+    {
+      "id": "s01",
+      "claim": "A cluster survey expecting 12% (+/- 3%), DEFF 1.6, 30 clusters needs 785 children.",
+      "source": {
+        "title": "ENA for SMART Manual",
+        "where": "Example 2.2, printed p. 66",
+        "url": "https://smartmethodology.org/wp-content/uploads/2014/11/ENA-Manual.pdf"
+      },
+      "expected": 785,
+      "tolerance": 0,
+      "actual": 785,
+      "verdict": "match"
+    },
+    {
+      "id": "s02",
+      "claim": "For those 785 children (household size 6, 18% under five, 5% refusal), visit 850 households.",
+      "source": {
+        "title": "ENA for SMART Manual",
+        "where": "Example 2.2, printed p. 66",
+        "url": "https://smartmethodology.org/wp-content/uploads/2014/11/ENA-Manual.pdf"
+      },
+      "expected": 850,
+      "tolerance": 0,
+      "actual": 850,
+      "verdict": "match"
+    },
+    {
+      "id": "s03",
+      "claim": "A small camp of 2,000 people (21% under five) expecting 17% (+/- 4%) needs 179 children.",
+      "source": {
+        "title": "ENA for SMART Manual",
+        "where": "Example 2.3, printed p. 66",
+        "url": "https://smartmethodology.org/wp-content/uploads/2014/11/ENA-Manual.pdf"
+      },
+      "expected": 179,
+      "tolerance": 0,
+      "actual": 179,
+      "verdict": "match"
+    },
+    {
+      "id": "s04",
+      "claim": "For those 179 children (household size 5.1, 21% under five, 4% refusal), visit 193 households.",
+      "source": {
+        "title": "ENA for SMART Manual",
+        "where": "Example 2.3, printed p. 66",
+        "url": "https://smartmethodology.org/wp-content/uploads/2014/11/ENA-Manual.pdf"
+      },
+      "expected": 193,
+      "tolerance": 0,
+      "actual": 193,
+      "verdict": "match"
+    },
+    {
+      "id": "s05",
+      "claim": "A mortality survey (1.6 +/- 0.5 per 10,000/day, DEFF 1.3, 95 days, 30 clusters) needs 3,663 people.",
+      "source": {
+        "title": "ENA for SMART Manual",
+        "where": "Example 2.4, printed p. 66",
+        "url": "https://smartmethodology.org/wp-content/uploads/2014/11/ENA-Manual.pdf"
+      },
+      "expected": 3663,
+      "tolerance": 0,
+      "actual": 3663,
+      "verdict": "match"
+    },
+    {
+      "id": "s06",
+      "claim": "For those 3,663 people (household size 6, 4% refusal), visit 636 households.",
+      "source": {
+        "title": "ENA for SMART Manual",
+        "where": "Example 2.4, printed p. 66",
+        "url": "https://smartmethodology.org/wp-content/uploads/2014/11/ENA-Manual.pdf"
+      },
+      "expected": 636,
+      "tolerance": 0,
+      "actual": 636,
+      "verdict": "match"
+    },
+    {
+      "id": "s07",
+      "claim": "483 children (household size 5.5, 18% under five) correspond to 542 households.",
+      "source": {
+        "title": "ENA for SMART Manual",
+        "where": "Annex 2, printed p. 65",
+        "url": "https://smartmethodology.org/wp-content/uploads/2014/11/ENA-Manual.pdf"
+      },
+      "expected": 542,
+      "tolerance": 0,
+      "actual": 542,
+      "verdict": "match"
+    },
+    {
+      "id": "s08",
+      "claim": "Household size 5.5 with 18% under five gives 0.891 children aged 6-59 months per household.",
+      "source": {
+        "title": "ENA for SMART Manual",
+        "where": "Annex 2, printed p. 64",
+        "url": "https://smartmethodology.org/wp-content/uploads/2014/11/ENA-Manual.pdf"
+      },
+      "expected": 0.891,
+      "tolerance": 0,
+      "actual": 0.891,
+      "verdict": "match"
+    }
+  ]
+}

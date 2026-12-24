@@ -58,6 +58,8 @@
     "proof:official": "node research/official/compare.mjs"
   },
   "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
     "fflate": "^0.8.4",
     "preact": "^11.3.0"
   },
