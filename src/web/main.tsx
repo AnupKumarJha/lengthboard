@@ -13,9 +13,9 @@ import {
   findRate,
   guessMapping,
   lastDigits,
+  MAX_INPUT_BYTES,
   openSheet,
   prepareExperiment,
-  readFile,
   readText,
   seedFrom,
   sha256Hex,
@@ -114,11 +114,10 @@ function App() {
       e.preventDefault();
       const f = e.dataTransfer?.files?.[0];
       if (!f) return;
-      const bytes = new Uint8Array(await f.arrayBuffer());
+      const bytes = new Uint8Array(await f.slice(0, MAX_INPUT_BYTES + 1).arrayBuffer());
       // Validate quickly; open sheet to show mapping/guards
       setDroppedFile({ name: f.name, bytes });
       setSheetOpen(true);
-      void readFile;
     };
     window.addEventListener('dragover', prevent);
     window.addEventListener('drop', onDrop);
@@ -256,7 +255,7 @@ function App() {
           <div class="full-ruler-col" aria-hidden="true" />
         )}
 
-        <div class="reading-col">
+        <div class="reading-col" key={loaded.fingerprint + loaded.sheet.name}>
           <nav class="section-bar no-print" aria-label="Survey sections">
             <a href="#ruler">
               {errorCm > 0 && <span class="hatched-dot" aria-hidden="true" />}
@@ -374,10 +373,17 @@ function App() {
           initialFile={droppedFile}
           onLoad={(next) => {
             setErrorCm(0);
+            setTableRule('age');
+            setShowLeftOut(false);
+            setDroppedFile(null);
             setLoaded(next);
+            window.scrollTo(0, 0);
           }}
           onLoadExample={handleLoadExample}
-          onClose={() => setSheetOpen(false)}
+          onClose={() => {
+            setSheetOpen(false);
+            setDroppedFile(null);
+          }}
         />
       )}
     </div>

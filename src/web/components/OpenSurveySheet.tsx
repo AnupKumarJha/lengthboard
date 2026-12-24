@@ -3,13 +3,14 @@
  * Full-height sheet for opening a CSV/XLSX file, pasting cells, loading examples,
  * mapping columns, resolving guards (G01-G18), and previewing the first child in words.
  */
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   ALL_FIELDS,
   applyRepair,
   type Field,
   type GuardHit,
   guessMapping,
+  MAX_INPUT_BYTES,
   type Mapping,
   openSheet,
   ReadError,
@@ -61,10 +62,6 @@ function saveMapping(mapping: Mapping): void {
       STORAGE_PREFIX + headerHash(mapping.headers),
       JSON.stringify({
         columns: mapping.columns,
-        sexCodes: mapping.sexCodes,
-        dateOrder: mapping.dateOrder,
-        commaMode: mapping.commaMode,
-        scale: mapping.scale,
       }),
     );
   } catch {
@@ -92,6 +89,28 @@ export function guardText(g: GuardHit, lang: Lang): string {
     const v = g.facts[k];
     if (typeof v === 'number') formattedFacts[k] = fmtNum(v, lang, Number.isInteger(v) ? 0 : 1);
   }
+  if (g.facts.reason === 'no-eligible')
+    return lang === 'fr'
+      ? 'Aucun enfant admissible. Vérifiez les âges et les colonnes.'
+      : 'No eligible children. Check ages and column choices.';
+  if (g.facts.reason === 'oedema-code')
+    return lang === 'fr'
+      ? 'Codes d’œdème inconnus. Utilisez oui ou non.'
+      : 'Unknown oedema codes. Use yes or no.';
+  if (g.id === 'G04' && g.level === 'note')
+    return fmt(
+      lang === 'fr'
+        ? 'Périmètre brachial lu en {unit} et affiché en mm.'
+        : 'Arm circumference read in {unit} and reported in mm.',
+      formattedFacts,
+    );
+  if (g.facts.kind === 'single-age-gaps')
+    return fmt(
+      lang === 'fr'
+        ? 'Écart de plus d’un mois pour {count} lignes.'
+        : 'Dates and ages differ by more than a month in {count} rows.',
+      formattedFacts,
+    );
   if (g.id === 'G02') {
     if (g.facts.kind === 'metres') return fmt(m.G02metres, formattedFacts);
     if (g.facts.kind === 'millimetres') return fmt(m.G02mm, formattedFacts);
@@ -132,28 +151,40 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
   const [repairsLog, setRepairsLog] = useState<string[]>([]);
   const [forgotMsg, setForgotMsg] = useState(false);
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
+  useEffect(() => {
+    if (activeSheet) {
+      dialog.current?.querySelector('button')?.focus();
+      dialog.current?.scrollTo(0, 0);
+    }
+  }, [activeSheet]);
+
   const pickSheet = (sheet: Sheet) => {
     setActiveSheet(sheet);
     const guessed = guessMapping(sheet);
     setGuessedCols({ ...guessed.columns });
     const saved = loadSavedMapping(guessed.headers);
-    if (saved) {
-      setMapping({
-        ...guessed,
-        columns: { ...guessed.columns, ...(saved.columns ?? {}) },
-        sexCodes: Object.keys(saved.sexCodes ?? {}).length > 0 ? (saved.sexCodes ?? {}) : guessed.sexCodes,
-        dateOrder: saved.dateOrder ?? guessed.dateOrder,
-        commaMode: saved.commaMode ?? guessed.commaMode,
-        scale: { ...guessed.scale, ...(saved.scale ?? {}) },
-      });
-    } else {
-      setMapping(guessed);
-    }
+    // Recheck units and codes on every file. Mixed-unit repairs apply to specific rows only.
+    const columns = { ...(saved?.columns ?? guessed.columns) };
+    delete columns.weighting;
+    setMapping({
+      ...guessed,
+      columns,
+      sexCodes: columns.sex === guessed.columns.sex ? guessed.sexCodes : {},
+    });
     setRepairsLog([]);
   };
 
   const ingestBytes = (name: string, bytes: Uint8Array) => {
     setReadErr(null);
+    setSheets([]);
+    setActiveSheet(null);
+    setMapping(null);
     try {
       const list = readFile(bytes, name);
       setFileName(name);
@@ -186,7 +217,18 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
       if (nextCols[f] === colIndex) delete nextCols[f];
     }
     if (newField !== '') nextCols[newField] = colIndex;
-    setMapping({ ...mapping, columns: nextCols });
+    setMapping({
+      ...mapping,
+      columns: nextCols,
+      scale: {},
+      scaleRows: undefined,
+      coarseAges: false,
+      confirmed: [],
+      leaveOutRows: [],
+      sexCodes: nextCols.sex === mapping.columns.sex ? mapping.sexCodes : {},
+      dateOrder: null,
+    });
+    setRepairsLog([]);
   };
 
   const doRepair = (g: GuardHit, answer?: string, label?: string) => {
@@ -198,7 +240,10 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
   const confirmGuard = (id: 'G05b' | 'G13' | 'G17', label: string) => {
     if (!mapping) return;
     setMapping(applyRepair(mapping, { kind: 'confirm', id }));
-    setRepairsLog((prev) => [...prev, `${id}: user confirmed (${label})`]);
+    setRepairsLog((prev) => [
+      ...prev,
+      `${id}: ${lang === 'fr' ? 'confirmation' : 'user confirmed'} (${label})`,
+    ]);
   };
 
   const firstChildLine = useMemo(() => {
@@ -215,7 +260,7 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
   }, [opened, t, lang]);
 
   return (
-    <div class="sheet-backdrop" role="dialog" aria-modal="true" aria-label={t.openSheet.title}>
+    <dialog ref={dialog} class="sheet-backdrop" onCancel={onClose} aria-label={t.openSheet.title}>
       <div class="sheet-inner">
         <div class="sheet-head">
           <h1 style={{ fontFamily: 'var(--font-ruler)', fontSize: '28px', margin: 0 }}>
@@ -261,7 +306,15 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
                   onChange={async (e) => {
                     const file = (e.currentTarget as HTMLInputElement).files?.[0];
                     if (!file) return;
-                    ingestBytes(file.name, new Uint8Array(await file.arrayBuffer()));
+                    e.currentTarget.value = '';
+                    try {
+                      ingestBytes(
+                        file.name,
+                        new Uint8Array(await file.slice(0, MAX_INPUT_BYTES + 1).arrayBuffer()),
+                      );
+                    } catch {
+                      setReadErr(t.mapping.readErrors.damaged);
+                    }
                   }}
                 />
               </label>
@@ -582,11 +635,8 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
                   checked={mapping.columns.weighting === mapping.proposedWeighting}
                   onChange={(e) => {
                     const on = (e.currentTarget as HTMLInputElement).checked;
-                    const nextCols = { ...mapping.columns };
-                    if (on && mapping.proposedWeighting !== null)
-                      nextCols.weighting = mapping.proposedWeighting;
-                    else delete nextCols.weighting;
-                    setMapping({ ...mapping, columns: nextCols });
+                    if (mapping.proposedWeighting !== null)
+                      handleFieldChange(mapping.proposedWeighting, on ? 'weighting' : '');
                   }}
                 />
                 <span>
@@ -647,6 +697,13 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
               })}
             </div>
 
+            {mapping.columns.oedema !== undefined && (
+              <p>
+                {lang === 'fr'
+                  ? 'Œdèmes bilatéraux prenant le godet : oui, yes, y, true, + ou 1 indiquent leur présence (o avec n/non). Non, n, no, false, -, 2, 0 ou une case vide indiquent leur absence.'
+                  : 'Bilateral pitting oedema counts as present for yes, y, oui, true, + or 1 (o with n/non). No, n, non, false, -, 2, 0 or blanks count as absent.'}
+              </p>
+            )}
             {firstChildLine && (
               <p class="notice-bar" style={{ borderInlineStartColor: 'var(--wood)' }}>
                 {firstChildLine}
@@ -716,6 +773,6 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
           )}
         </div>
       )}
-    </div>
+    </dialog>
   );
 }

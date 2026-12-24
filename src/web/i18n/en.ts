@@ -166,16 +166,16 @@ export const en = {
       G15: 'No cluster column is mapped. Ranges assume a simple random sample and are too narrow for clusters.',
       G16: 'The same cluster number (such as "{sample}") appears in two strata; they are treated as separate clusters.',
       G17: '{percent}% of children get an impossible score ({index}). A column or unit is probably wrong.',
-      G18rows: 'This file has {rows} rows (above the 50,000-row browser limit). Use the command line.',
-      G18weight: 'Sampling weight has {count} negative or non-numeric cells.',
+      G18rows: 'More than 50,000 rows. Export just the survey rows.',
+      G18weight: 'Check {count} missing, negative or unreadable sampling weights.',
     },
     readErrors: {
       empty: 'This file is empty.',
       'old-or-locked':
         'This is an old or locked Excel file. In Excel: File, Save as, "Excel workbook (.xlsx)", without a password.',
       'not-a-table': 'This file is not a table we can read. Save it as .xlsx or .csv and try again.',
-      'too-large': 'This workbook is too large to unpack safely in a browser. Export the data sheet as CSV.',
-      damaged: 'This Excel file could not be unpacked. Open it in Excel and save a fresh .xlsx or .csv copy.',
+      'too-large': 'File or sheet too large. Export just the survey rows and columns as CSV.',
+      damaged: 'Damaged file or unmatched quotation mark. Check the rows and export a fresh copy.',
     },
   },
   tonight: {

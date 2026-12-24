@@ -4,10 +4,18 @@
  * format used here are described in ECMA-376, part 1, chapter 18.
  */
 import { strFromU8, unzipSync } from 'fflate';
-import { ReadError, type Sheet, withoutTrailingBlanks } from './sheet.ts';
+import {
+  MAX_GRID_CELLS,
+  MAX_GRID_COLUMNS,
+  MAX_GRID_ROWS,
+  MAX_INPUT_BYTES,
+  ReadError,
+  type Sheet,
+  withoutTrailingBlanks,
+} from './sheet.ts';
 
 /** A workbook that unpacks to more than this would freeze a phone. */
-const LARGEST = 400_000_000;
+const LARGEST = 64 * 1024 * 1024;
 /** The last row and column Excel allows. A file that claims more is damaged. */
 const MOST_ROWS = 1_048_576;
 const MOST_COLUMNS = 16_384;
@@ -85,6 +93,7 @@ function position(ref: string): { column: number; row: number } | null {
 }
 
 interface Book {
+  budget: number;
   strings: string[];
   dates: boolean[];
   from1904: boolean;
@@ -111,19 +120,26 @@ function cellText(attributes: string, body: string, book: Book): string {
 function readSheet(xml: string, name: string, book: Book): Sheet {
   const rows: string[][] = [];
   const cell = (row: number, column: number, text: string) => {
+    if (row > MAX_GRID_ROWS || column >= MAX_GRID_COLUMNS) throw new ReadError('too-large');
     while (rows.length < row) rows.push([]);
     const cells = rows[row - 1] as string[];
+    book.budget -= Math.max(1, column + 1 - cells.length);
+    if (book.budget < 0) throw new ReadError('too-large');
     while (cells.length <= column) cells.push('');
     cells[column] = text;
   };
   let row = 0;
   for (const r of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    const last = row;
     row = Number(attribute(r[1] as string, 'r') ?? row + 1);
-    if (!(row >= 1 && row <= MOST_ROWS)) throw new ReadError('damaged');
+    if (!Number.isInteger(row) || row <= last || row > MOST_ROWS) throw new ReadError('damaged');
     let column = -1;
     for (const c of (r[2] ?? '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attributes = c[1] as string;
-      column = position(attribute(attributes, 'r') ?? '')?.column ?? column + 1;
+      const ref = attribute(attributes, 'r');
+      const pos = ref === null ? null : position(ref);
+      if (ref !== null && (!pos || pos.row !== row || pos.column <= column)) throw new ReadError('damaged');
+      column = pos?.column ?? column + 1;
       const text = cellText(attributes, c[2] ?? '', book);
       if (text !== '') cell(row, column, text);
     }
@@ -135,6 +151,8 @@ function readSheet(xml: string, name: string, book: Book): Sheet {
     merged = true;
     const text = rows[from.row - 1]?.[from.column] ?? '';
     if (text === '') continue;
+    if ((Math.min(to.row, rows.length) - from.row + 1) * (to.column - from.column + 1) > book.budget)
+      throw new ReadError('too-large');
     // Never beyond the rows that exist, so that a merge over a whole column does not invent rows.
     for (let y = from.row; y <= Math.min(to.row, rows.length); y++)
       for (let x = from.column; x <= to.column; x++) cell(y, x, text);
@@ -147,6 +165,7 @@ const resolve = (target: string): string => (target.startsWith('/') ? target.sli
 
 /** All sheets that hold anything: visible ones first, in the order of the workbook. */
 export function readXlsx(bytes: Uint8Array): Sheet[] {
+  if (bytes.length > MAX_INPUT_BYTES) throw new ReadError('too-large');
   let size = 0;
   let files: Record<string, Uint8Array>;
   try {
@@ -156,6 +175,7 @@ export function readXlsx(bytes: Uint8Array): Sheet[] {
           !/^\/?xl\/(workbook|styles|sharedStrings|worksheets\/|_rels\/workbook).*\.(xml|rels)$/i.test(name)
         )
           return false;
+        if (!Number.isSafeInteger(originalSize) || originalSize < 0) throw new ReadError('damaged');
         size += originalSize;
         if (size > LARGEST) throw new ReadError('too-large');
         return true;
@@ -166,7 +186,11 @@ export function readXlsx(bytes: Uint8Array): Sheet[] {
   }
   const part = (path: string): string | null => {
     const found = files[path] ?? files[`/${path}`];
-    return found ? withoutPrefixes(strFromU8(found)) : null;
+    try {
+      return found ? withoutPrefixes(strFromU8(found)) : null;
+    } catch {
+      throw new ReadError('damaged');
+    }
   };
   const workbook = part('xl/workbook.xml');
   if (workbook === null) throw new ReadError('not-a-table');
@@ -175,6 +199,7 @@ export function readXlsx(bytes: Uint8Array): Sheet[] {
   for (const m of (part('xl/_rels/workbook.xml.rels') ?? '').matchAll(/<Relationship\s([^>]*)>/g))
     targets.set(attribute(m[1] as string, 'Id') ?? '', resolve(attribute(m[1] as string, 'Target') ?? ''));
   const book: Book = {
+    budget: MAX_GRID_CELLS,
     strings: [
       ...(part('xl/sharedStrings.xml') ?? '').matchAll(/<si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/si>)/g),
     ].map((m) => textOf(m[1] ?? '')),
@@ -185,10 +210,14 @@ export function readXlsx(bytes: Uint8Array): Sheet[] {
   };
 
   const sheets: Sheet[] = [];
+  const loaded = new Set<string>();
   [...workbook.matchAll(/<sheet\s([^>]*)>/g)].forEach((m, i) => {
     const attributes = m[1] as string;
-    const xml = part(targets.get(attribute(attributes, 'id') ?? '') ?? `xl/worksheets/sheet${i + 1}.xml`);
-    if (xml === null) return;
+    const path = targets.get(attribute(attributes, 'id') ?? '') ?? 'xl/worksheets/sheet' + (i + 1) + '.xml';
+    if (loaded.has(path)) throw new ReadError('damaged');
+    loaded.add(path);
+    const xml = part(path);
+    if (xml === null || !/<\/worksheet\s*>/.test(xml)) throw new ReadError('damaged');
     const sheet = readSheet(xml, attribute(attributes, 'name') ?? `${i + 1}`, book);
     if (sheet.rows.length > 0)
       sheets.push({ ...sheet, hidden: (attribute(attributes, 'state') ?? 'visible') !== 'visible' });

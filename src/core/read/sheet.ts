@@ -13,6 +13,12 @@ export interface Sheet {
   hidden?: boolean;
 }
 
+// Sparse sheets can occupy far more space than their file on disk.
+export const MAX_INPUT_BYTES = 32 * 1024 * 1024;
+export const MAX_GRID_ROWS = 60_000;
+export const MAX_GRID_COLUMNS = 1024;
+export const MAX_GRID_CELLS = 2_000_000;
+
 export type ReadProblem = 'empty' | 'not-a-table' | 'old-or-locked' | 'too-large' | 'damaged';
 
 /** A file that cannot be read. `problem` says what is wrong; the words for people are in src/words. */

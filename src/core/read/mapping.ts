@@ -114,10 +114,18 @@ export interface Opened {
 const ALIASES: Record<Field, readonly string[]> = {
   cluster: ['cluster', 'clust', 'psu', 'ea', 'grappe', 'grap', 'zd', 'conglomerado'],
   team: ['team', 'equipe', 'eq', 'enumerator', 'enqueteur', 'measurer', 'mesureur', 'equipo'],
-  measured: ['date', 'survey date', 'dos', 'date of survey', 'date enquete', 'interview date'],
+  measured: [
+    'date',
+    'survey date',
+    'dos',
+    'date of survey',
+    'date enquete',
+    'date de l enquete',
+    'interview date',
+  ],
   child: ['id', 'child', 'child id', 'hh', 'household', 'menage', 'enfant', 'no enfant'],
   sex: ['sex', 'sexe', 'gender', 'genre', 'sexo'],
-  born: ['dob', 'birth', 'birthdate', 'date of birth', 'ddn', 'date naissance'],
+  born: ['dob', 'birth', 'birthdate', 'date of birth', 'ddn', 'date naissance', 'date de naissance'],
   months: ['age', 'agemons', 'age months', 'age mois', 'months', 'mois', 'edad'],
   kg: ['weight', 'wt', 'poids', 'peso', 'wgt'],
   cm: ['height', 'ht', 'length', 'lenhei', 'taille', 'talla', 'hgt'],
@@ -162,6 +170,7 @@ export function normalizeText(text: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .replace(/œ/g, 'oe')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
@@ -358,6 +367,7 @@ export function guessMapping(sheet: Sheet): Mapping {
 
 /** Normalizes a sex code cell: trims, strips accents, collapses "1.0" to "1" and "2.0" to "2". */
 function cleanCode(raw: string): string {
+  if (/^\+{1,3}$/.test(raw.trim())) return '+';
   const s = normalizeText(normalizeDigits(raw));
   if (/^\d+ 0+$/.test(s)) return s.split(' ')[0] as string;
   return s;
@@ -421,8 +431,10 @@ export function applyRepair(mapping: Mapping, repair: Repair, answer?: string): 
   switch (repair.kind) {
     case 'scale':
       next.scale[repair.field] = repair.by;
-      if (repair.rows) next.scaleRows = [...repair.rows];
-      else delete next.scaleRows;
+      if (repair.field === 'cm') {
+        if (repair.rows) next.scaleRows = [...repair.rows];
+        else delete next.scaleRows;
+      }
       if (repair.field === 'months' && repair.by === 12) next.coarseAges = true;
       return next;
     case 'swap': {
@@ -612,7 +624,7 @@ function inspectDateColumn(
     return { order: 'dmy', mixedRows: [], serialRows: [], ambiguousSample: null, ambiguousRows: [] };
   if (bOver12 > 0)
     return { order: 'mdy', mixedRows: [], serialRows: [], ambiguousSample: null, ambiguousRows: [] };
-  if (ambiguousRows.length > 0 && isoCount === 0) {
+  if (ambiguousRows.length > 0) {
     return { order: null, mixedRows: [], serialRows: [], ambiguousSample, ambiguousRows };
   }
   return {
@@ -722,6 +734,8 @@ function swappedSexEvidence(children: readonly Child[]): number | null {
 /** Reads a sheet using `mapping`, runs all guards G01-G18, and partitions every row into children or excluded. */
 export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [number, number] } = {}): Opened {
   const [minAge, maxAge] = options.ages ?? [6, 60];
+  if (!(minAge >= 0 && maxAge <= 60 && minAge < maxAge))
+    throw new RangeError('Choose ages within 0–59 months.');
   const guards: GuardHit[] = [];
   const start = mapping.headerRow < 0 ? 0 : mapping.dataStartRow;
   const rowsRead = Math.max(0, sheet.rows.length - start);
@@ -750,6 +764,16 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
     });
   }
 
+  if (rowsRead > MAX_ROWS)
+    return {
+      children: [],
+      guards,
+      blocked: true,
+      excluded: [],
+      rowsRead,
+      missing: [],
+      headers: mapping.headers,
+    };
   // G01: missing header or required columns (sex, and either kg+cm or muac).
   const cols = mapping.columns;
   const hasWeightHeight = cols.kg !== undefined && cols.cm !== undefined;
@@ -781,9 +805,11 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
 
   // Inspect dates for G07 before reading rows.
   const dateCols = [cols.measured, cols.born].filter((c): c is number => c !== undefined);
-  let dateOrder = mapping.dateOrder;
+  const dateOrder = mapping.dateOrder;
+  const dateOrders = new Map<number, Mapping['dateOrder']>();
   for (const dcol of dateCols) {
     const info = inspectDateColumn(sheet.rows, start, sheet.firstRow, dcol);
+    dateOrders.set(dcol, info.order ?? mapping.dateOrder);
     if (info.mixedRows.length > 0) {
       guards.push({
         id: 'G07',
@@ -811,8 +837,6 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
         repair: { kind: 'dateOrder', choices: ['dmy', 'mdy'] },
         facts: { kind: 'ambiguous', sample: info.ambiguousSample ?? '' },
       });
-    } else if (info.order && dateOrder === null) {
-      dateOrder = info.order;
     }
   }
 
@@ -826,7 +850,7 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
     totalNonEmptySex++;
     sexCounts.set(code, (sexCounts.get(code) ?? 0) + 1);
   }
-  const sexMap: Record<string, Sex> = {};
+  const sexMap: Record<string, Sex> = Object.create(null);
   for (const [k, v] of Object.entries(mapping.sexCodes)) sexMap[cleanCode(k)] = v;
   const unknownSexCodes = [...sexCounts.keys()].filter((c) => !(c in sexMap));
   const unknownSexRows = unknownSexCodes.reduce((sum, c) => sum + (sexCounts.get(c) ?? 0), 0);
@@ -876,7 +900,8 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
     readCol(cols.months, rawMonths, false);
     if (cols.weighting !== undefined) {
       const rawW = (row[cols.weighting] ?? '').trim();
-      if (rawW !== '') {
+      if (!rawW) badWeightRows.push(excelRow);
+      else {
         const pw = parseNumber(rawW, mapping.commaMode);
         if (pw.value === null || pw.value < 0 || pw.invalid || pw.ambiguousComma)
           badWeightRows.push(excelRow);
@@ -899,7 +924,7 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
       id: 'G09',
       level: 'note',
       rows: commaRows.slice(0, 20),
-      count: commaRows.length,
+      count: new Set(commaRows).size,
       repair: null,
       facts: {},
     });
@@ -919,7 +944,18 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
   const medCm = median(rawCm.map((x) => x.v));
   const medKg = median(rawKg.map((x) => x.v));
   if (mapping.scale.cm === undefined && medCm !== null) {
-    if (medCm >= 0.3 && medCm <= 1.5) {
+    const below3 = rawCm.filter((x) => x.v < 3);
+    if (below3.length && below3.length < rawCm.length && rawCm.some((x) => x.v >= 35 && x.v <= 150)) {
+      const rows = below3.map((x) => x.row);
+      guards.push({
+        id: 'G02',
+        level: 'stop',
+        rows,
+        count: rows.length,
+        repair: { kind: 'scale', field: 'cm', by: 100, rows },
+        facts: { kind: 'mixed', count: rows.length },
+      });
+    } else if (medCm >= 0.3 && medCm <= 1.5) {
       guards.push({
         id: 'G02',
         level: 'stop',
@@ -937,19 +973,6 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
         repair: { kind: 'scale', field: 'cm', by: 0.1 },
         facts: { kind: 'millimetres', median: Number(medCm.toFixed(1)) },
       });
-    } else {
-      const below3 = rawCm.filter((x) => x.v < 3);
-      const share = below3.length / rawCm.length;
-      if (share >= 0.01 && share <= 0.99) {
-        guards.push({
-          id: 'G02',
-          level: 'stop',
-          rows: below3.map((x) => x.row),
-          count: below3.length,
-          repair: { kind: 'scale', field: 'cm', by: 100, rows: below3.map((x) => x.row) },
-          facts: { kind: 'mixed', count: below3.length },
-        });
-      }
     }
   }
 
@@ -1041,6 +1064,24 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
 
   // Parse all rows into Children / excluded, collecting G11, G12, G13, G14, G15, G16, and date-gap G07.
   const oedemaYes = detectOedemaYes(sheet.rows, start, cols.oedema);
+  if (cols.oedema !== undefined) {
+    const no = new Set(['n', 'no', 'non', 'false', '0', '2', 'na', 'n a', '99', '999']);
+    const unknown: number[] = [];
+    for (let i = start; i < sheet.rows.length; i++) {
+      const raw = sheet.rows[i]?.[cols.oedema]?.trim();
+      if (raw && raw !== '-' && !oedemaYes.has(cleanCode(raw)) && !no.has(cleanCode(raw)))
+        unknown.push(sheet.firstRow + i);
+    }
+    if (unknown.length)
+      guards.push({
+        id: 'G01',
+        level: 'stop',
+        rows: unknown.slice(0, 20),
+        count: unknown.length,
+        repair: null,
+        facts: { reason: 'oedema-code' },
+      });
+  }
   const leaveOut = new Set(mapping.leaveOutRows);
   const scaleRowSet = mapping.scaleRows ? new Set(mapping.scaleRows) : null;
   const children: Child[] = [];
@@ -1076,8 +1117,9 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
     const sexCode = cleanCode(cell('sex'));
     const sex: Sex | null = sexCode ? (sexMap[sexCode] ?? null) : null;
 
-    const measured = cols.measured !== undefined ? toIsoDate(cell('measured'), dateOrder) : null;
-    const born = cols.born !== undefined ? toIsoDate(cell('born'), dateOrder) : null;
+    const measured =
+      cols.measured !== undefined ? toIsoDate(cell('measured'), dateOrders.get(cols.measured) ?? null) : null;
+    const born = cols.born !== undefined ? toIsoDate(cell('born'), dateOrders.get(cols.born) ?? null) : null;
     let typedMonths = cols.months !== undefined ? parseNumber(cell('months'), mapping.commaMode).value : null;
     if (typedMonths !== null && MISSING_CODES_KG_OR_AGE.has(typedMonths)) {
       plainLimitRows.push(excelRow);
@@ -1187,7 +1229,7 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
         excluded.push({ row: excelRow, reason: 'age-above' });
         continue;
       }
-    } else if (cm !== null && (cm < 65 || cm > 110)) {
+    } else if (cm === null || cm < 65 || cm > 110) {
       excluded.push({ row: excelRow, reason: 'age-unknown-height-outside' });
       continue;
     }
@@ -1391,6 +1433,16 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
     }
   }
 
+  if (children.length === 0 && !guards.some((g) => g.level === 'stop')) {
+    guards.push({
+      id: 'G01',
+      level: 'stop',
+      rows: [],
+      count: 0,
+      repair: null,
+      facts: { reason: 'no-eligible' },
+    });
+  }
   const blocked = guards.some((g) => g.level === 'stop');
   return {
     children,

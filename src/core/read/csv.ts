@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Comma, semicolon, tab or bar separated text, in any encoding Excel writes, also pasted cells. */
-import { ReadError, type Sheet, withoutTrailingBlanks } from './sheet.ts';
+import {
+  MAX_GRID_CELLS,
+  MAX_GRID_COLUMNS,
+  MAX_GRID_ROWS,
+  MAX_INPUT_BYTES,
+  ReadError,
+  type Sheet,
+  withoutTrailingBlanks,
+} from './sheet.ts';
 
 /** In order of preference when two separators fit equally well. */
 const SEPARATORS = ['\t', ';', ',', '|'] as const;
@@ -21,16 +29,20 @@ function decode(bytes: Uint8Array): string {
 function split(text: string, separator: string, mostRows = Number.POSITIVE_INFINITY): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
+  let cells = 0;
   let i = 0;
   const end = text.length;
   while (i < end && rows.length < mostRows) {
+    if (rows.length >= MAX_GRID_ROWS || row.length >= MAX_GRID_COLUMNS || ++cells > MAX_GRID_CELLS)
+      throw new ReadError('too-large');
     let cell = '';
     if (text[i] === '"') {
       i++;
       for (;;) {
         const close = text.indexOf('"', i);
         if (close < 0) {
-          // A quote that never closes belongs to the text. Read on as if it were not there.
+          // Separator detection also tries wrong delimiters. Reject only on the final parse.
+          if (!Number.isFinite(mostRows)) throw new ReadError('damaged');
           cell += text.slice(i);
           i = end;
           break;
@@ -78,16 +90,18 @@ function findSeparator(text: string): string | null {
 }
 
 export function readText(text: string, name = ''): Sheet {
+  if (text.length > MAX_INPUT_BYTES) throw new ReadError('too-large');
   if (text.trim() === '') throw new ReadError('empty');
   // Control characters mean this is some other kind of file with a wrong name.
   // biome-ignore lint/suspicious/noControlCharactersInRegex: finding them is the point
-  if (/[\u0000-\u0008\u000e-\u001f]/.test(text.slice(0, 100_000))) throw new ReadError('not-a-table');
+  if (/[\u0000-\u0008\u000e-\u001f]/.test(text)) throw new ReadError('not-a-table');
   const separator = findSeparator(text);
   if (separator === null) throw new ReadError('not-a-table');
   return { name, rows: withoutTrailingBlanks(split(text, separator)), firstRow: 1, merged: false };
 }
 
 export function readCsv(bytes: Uint8Array, name = ''): Sheet {
+  if (bytes.length > MAX_INPUT_BYTES) throw new ReadError('too-large');
   if (bytes.length === 0) throw new ReadError('empty');
   return readText(decode(bytes), name);
 }

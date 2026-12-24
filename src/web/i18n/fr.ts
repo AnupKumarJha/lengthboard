@@ -169,16 +169,17 @@ export const fr: Dict = {
       G15: 'Aucune colonne grappe. Les intervalles supposent un tirage aléatoire simple et sont trop étroits pour des grappes.',
       G16: 'Le même numéro de grappe (par ex. « {sample} ») apparaît dans deux strates ; elles sont traitées séparément.',
       G17: '{percent} % des enfants ont un score impossible ({index}). Une colonne ou une unité est sans doute fausse.',
-      G18rows: 'Ce fichier compte {rows} lignes (limite navigateur 50 000). Utilisez la ligne de commande.',
-      G18weight: 'La pondération contient {count} cellules négatives ou non numériques.',
+      G18rows: 'Plus de 50 000 lignes. Exportez uniquement les lignes de l’enquête.',
+      G18weight: 'Vérifiez les {count} pondérations manquantes, négatives ou illisibles.',
     },
     readErrors: {
       empty: 'Ce fichier est vide.',
       'old-or-locked':
         'Fichier Excel ancien ou protégé. Dans Excel : Fichier, Enregistrer sous, « Classeur Excel (.xlsx) », sans mot de passe.',
       'not-a-table': "Ce fichier n'est pas un tableau lisible. Enregistrez-le en .xlsx ou .csv et réessayez.",
-      'too-large': 'Ce classeur est trop volumineux pour le navigateur. Exportez la feuille en CSV.',
-      damaged: "Ce fichier Excel n'a pas pu être ouvert. Enregistrez une nouvelle copie .xlsx ou .csv.",
+      'too-large': 'Fichier ou feuille trop volumineux. Exportez seulement les données de l’enquête en CSV.',
+      damaged:
+        'Fichier endommagé ou guillemet non fermé. Vérifiez les lignes et exportez une nouvelle copie.',
     },
   },
   tonight: {
