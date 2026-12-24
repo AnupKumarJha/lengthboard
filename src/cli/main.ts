@@ -260,7 +260,7 @@ function formatCheckText(file: string, fingerprint: string, survey: Survey, lang
   const hLeft = lang === 'fr' ? 'TAUX' : 'RATES';
   const hSurvey = lang === 'fr' ? 'limites autour de la moyenne' : 'limits around the average';
   const hFixed = lang === 'fr' ? 'limites fixes' : 'fixed limits';
-  lines.push(`${hLeft.padEnd(26)}${hSurvey.padEnd(33)}${hFixed}`);
+  lines.push(`${hLeft.padEnd(26)}${hSurvey.padEnd(36)}${hFixed}`);
 
   const rowDefs: [string, 'wasting' | 'wastingArm' | 'stunting' | 'underweight', 'all' | 'severe'][] = [
     [lang === 'fr' ? '  émaciés' : '  wasted', 'wasting', 'all'],
@@ -275,14 +275,14 @@ function formatCheckText(file: string, fingerprint: string, survey: Survey, lang
     if (key === 'wastingArm') {
       const est = findRate(survey.rates, key, sev, 'none');
       lines.push(
-        `${label.padEnd(26)}${fmtRateCell(est, lang).padEnd(33)}${lang === 'fr' ? 'identique' : 'same'}`,
+        `${label.padEnd(26)}${fmtRateCell(est, lang).padEnd(36)}${lang === 'fr' ? 'identique' : 'same'}`,
       );
     } else {
       const sEst = findRate(survey.rates, key, sev, 'survey');
       const fEst = findRate(survey.rates, key, sev, 'fixed');
-      lines.push(
-        `${label.padEnd(26)}${fmtRateCell(sEst, lang, bs.severeImpossible).padEnd(33)}${fmtRateCell(fEst, lang)}`,
-      );
+      const mid = fmtRateCell(sEst, lang, bs.severeImpossible);
+      const midCol = mid.length >= 34 ? `${mid}  ` : mid.padEnd(36);
+      lines.push(`${label.padEnd(26)}${midCol}${fmtRateCell(fEst, lang)}`);
     }
   }
 
@@ -780,5 +780,5 @@ if (isEntry) {
   const res = runCli(process.argv.slice(2));
   if (res.stdout) process.stdout.write(res.stdout);
   if (res.stderr) process.stderr.write(res.stderr);
-  process.exit(res.code);
+  process.exitCode = res.code;
 }
