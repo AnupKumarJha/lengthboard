@@ -1,0 +1,88 @@
+{
+  "sets": {
+    "set1": {
+      "id": "set1",
+      "compared": 2325,
+      "equal": 2325,
+      "maxDiff": 0,
+      "over60Excluded": 4,
+      "perIndex": {
+        "haz": {
+          "compared": 471,
+          "equal": 471
+        },
+        "waz": {
+          "compared": 485,
+          "equal": 485
+        },
+        "whz": {
+          "compared": 463,
+          "equal": 463
+        },
+        "bmiz": {
+          "compared": 464,
+          "equal": 464
+        },
+        "muacz": {
+          "compared": 442,
+          "equal": 442
+        }
+      }
+    },
+    "set2": {
+      "id": "set2",
+      "compared": 2520,
+      "equal": 2520,
+      "maxDiff": 2.4e-8,
+      "dfMatched": 504,
+      "dfTotal": 504
+    },
+    "set3": {
+      "id": "set3",
+      "allMatchedAtOneDecimal": true,
+      "gamCases": 86,
+      "samCases": 14,
+      "mamCases": 72
+    },
+    "set4": {
+      "id": "set4",
+      "cases": 53,
+      "rateMatched": true,
+      "deffOurs": 1.51,
+      "deffPublished": 1.52
+    },
+    "set5": {
+      "id": "set5",
+      "compared": 3388,
+      "equal": 3388
+    },
+    "set6": {
+      "id": "set6",
+      "compared": 2520,
+      "equal": 2424,
+      "differByPointOne": 96
+    },
+    "set7": {
+      "id": "set7",
+      "compared": 134241,
+      "equal": 134241,
+      "differ": 0,
+      "maxDiff": 0
+    },
+    "set8": {
+      "id": "set8",
+      "compared": 572,
+      "maxRateSeDeffDiff": 1.07e-14,
+      "maxIntervalDiff": 5.63e-9
+    },
+    "set9": {
+      "id": "set9",
+      "compared": 60,
+      "maxDpsDiff": 0,
+      "maxShapeDiff": 7.99e-15
+    }
+  },
+  "officialDate": "2026-12-24",
+  "oracleDate": "2026-12-24",
+  "oracleVersions": "R version 4.6.0 (2026-04-24) | anthro 1.1.0 | survey 4.5 | nipnTK 0.2.2"
+}

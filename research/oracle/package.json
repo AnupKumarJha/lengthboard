@@ -1,0 +1,11 @@
+{
+  "name": "lengthboard-oracle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "oracle": "node run.mjs"
+  },
+  "dependencies": {
+    "webr": "0.6.1"
+  }
+}
