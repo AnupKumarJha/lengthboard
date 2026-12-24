@@ -1,0 +1,537 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/**
+ * Tonight view (S9) and Blind re-measurement slip (S13).
+ * Always places the urgent referral alert (MUAC < 115 mm or oedema) first before any statistics.
+ */
+import { useMemo, useState } from 'preact/hooks';
+import {
+  lastDigits,
+  remeasureSlip,
+  type Survey,
+  seedFrom,
+  tonight,
+  type UnitFinding,
+  type UnitReport,
+} from '../../core/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../i18n/index.ts';
+
+interface TonightSectionProps {
+  survey: Survey;
+  fingerprint: string;
+  lang: Lang;
+  onLoadDistrictG: () => void;
+  onPrintSlip: () => void;
+}
+
+function MiniDigitStrip({ counts }: { counts: readonly number[] }) {
+  const max = Math.max(1, ...counts);
+  return (
+    <svg
+      viewBox="0 0 260 66"
+      style={{ display: 'block', width: '100%', maxWidth: '280px', height: 'auto', marginBlock: '6px' }}
+      role="img"
+      aria-label="Last digit distribution 0 to 9"
+    >
+      <rect x={0} y={0} width={260} height={50} fill="var(--panel)" />
+      {counts.map((c, d) => {
+        const h = (c / max) * 42;
+        const x = 8 + d * 25;
+        return (
+          <g key={d}>
+            <rect
+              x={x}
+              y={48 - h}
+              width={16}
+              height={Math.max(1, h)}
+              fill={d === 0 || d === 5 ? 'var(--ink)' : 'var(--control)'}
+            />
+            <text x={x + 8} y={62} text-anchor="middle" font-size={12} fill="var(--ink-2)" class="num">
+              {d}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function MiniSpreadStrip({ values, allValues }: { values: readonly number[]; allValues: readonly number[] }) {
+  const xOf = (z: number) => 10 + ((Math.max(-5, Math.min(5, z)) + 5) / 10) * 260;
+  return (
+    <svg
+      viewBox="0 0 280 54"
+      style={{ display: 'block', width: '100%', maxWidth: '300px', height: 'auto', marginBlock: '6px' }}
+      role="img"
+      aria-label="Weight-for-height z-scores compared with the whole survey"
+    >
+      <rect x={10} y={6} width={260} height={28} fill="var(--panel)" />
+      {[-4, -2, 0, 2, 4].map((t) => (
+        <g key={t}>
+          <line x1={xOf(t)} x2={xOf(t)} y1={6} y2={34} stroke="var(--hair)" stroke-width={1} />
+          <text x={xOf(t)} y={48} text-anchor="middle" font-size={12} fill="var(--ink-2)" class="num">
+            {t}
+          </text>
+        </g>
+      ))}
+      {allValues.slice(0, 200).map((z, i) => (
+        <line key={`a${i}`} x1={xOf(z)} x2={xOf(z)} y1={8} y2={18} stroke="var(--hair)" stroke-width={1} />
+      ))}
+      {values.map((z, i) => (
+        <line key={`u${i}`} x1={xOf(z)} x2={xOf(z)} y1={18} y2={32} stroke="var(--ink)" stroke-width={1.6} />
+      ))}
+    </svg>
+  );
+}
+
+export function TonightSection({
+  survey,
+  fingerprint,
+  lang,
+  onLoadDistrictG,
+  onPrintSlip,
+}: TonightSectionProps) {
+  const t = dicts[lang];
+  const hasTeams = survey.teams.length > 0;
+  const [by, setBy] = useState<'team' | 'cluster'>(hasTeams ? 'team' : 'cluster');
+  const [dayIdx, setDayIdx] = useState<number>(Math.max(0, survey.dates.length - 1));
+  const [slipOpen, setSlipOpen] = useState(false);
+  const [selectedClusters, setSelectedClusters] = useState<string[] | null>(null);
+
+  const activeBy: 'team' | 'cluster' = by === 'team' && hasTeams ? 'team' : 'cluster';
+  const untilDate =
+    survey.dates.length > 0 ? survey.dates[Math.min(dayIdx, survey.dates.length - 1)] : undefined;
+
+  const units: UnitReport[] = useMemo(
+    () => tonight(survey.scored, activeBy, { until: untilDate }),
+    [survey.scored, activeBy, untilDate],
+  );
+
+  const soFarChildren = useMemo(
+    () =>
+      untilDate ? survey.scored.filter((c) => c.measured !== null && c.measured <= untilDate) : survey.scored,
+    [survey.scored, untilDate],
+  );
+  const allWhz = useMemo(
+    () => soFarChildren.map((c) => c.z.whz).filter((z): z is number => z !== null),
+    [soFarChildren],
+  );
+
+  const firstUnits = units.filter((u) => u.findings.some((f) => f.level === 'first'));
+  const maybeUnits = units.filter(
+    (u) => !u.findings.some((f) => f.level === 'first') && u.findings.some((f) => f.level === 'maybe'),
+  );
+  const quietUnits = units.filter((u) => !u.tooFew && u.findings.every((f) => f.level === 'quiet'));
+  const fewUnits = units.filter((u) => u.tooFew);
+
+  const allClusters = useMemo(
+    () =>
+      [...new Set(soFarChildren.map((c) => c.cluster).filter((c): c is string => c !== null))].sort((a, b) =>
+        a.localeCompare(b, 'en', { numeric: true }),
+      ),
+    [soFarChildren],
+  );
+
+  // Default slip scope: chosen evening, or first-level units, or all children
+  const defaultClusters = useMemo(() => {
+    if (firstUnits.length > 0) {
+      return [...new Set(firstUnits.flatMap((u) => u.clusters))];
+    }
+    return allClusters;
+  }, [firstUnits, allClusters]);
+
+  const activeSlipClusters = selectedClusters ?? defaultClusters;
+
+  const slipData = useMemo(() => {
+    if (!slipOpen) return null;
+    const set = new Set(activeSlipClusters);
+    const scope =
+      allClusters.length > 0
+        ? soFarChildren.filter((c) => c.cluster !== null && set.has(c.cluster)).map((c) => c.row)
+        : soFarChildren.map((c) => c.row);
+    const dayNum = untilDate ? Number(untilDate.replace(/-/g, '')) : 0;
+    const seed = seedFrom(fingerprint) ^ dayNum;
+    return { seed, ...remeasureSlip(survey.scored, scope, seed) };
+  }, [
+    slipOpen,
+    activeSlipClusters,
+    allClusters.length,
+    soFarChildren,
+    untilDate,
+    fingerprint,
+    survey.scored,
+  ]);
+
+  const rowMap = useMemo(() => new Map(survey.scored.map((c) => [c.row, c])), [survey.scored]);
+
+  const describeFinding = (f: UnitFinding, u: UnitReport) => {
+    const own = soFarChildren.filter((c) => c[activeBy] === u.unit);
+    if (f.test === 'digitsHeight') {
+      const d = lastDigits(
+        own.map((c) => c.cm),
+        'tenth',
+      );
+      return {
+        text: fmt(t.tonight.findings.digitsHeight, {
+          k: d?.endIn0or5 ?? 0,
+          n: d?.n ?? f.n,
+          e: Math.round((d?.n ?? f.n) * 0.2),
+        }),
+        chart: d ? <MiniDigitStrip counts={d.counts} /> : null,
+      };
+    }
+    if (f.test === 'digitsWeight') {
+      const d = lastDigits(
+        own.map((c) => c.kg),
+        'tenth',
+      );
+      return {
+        text: fmt(t.tonight.findings.digitsWeight, { v: fmtNum(f.value, lang, 1) }),
+        chart: d ? <MiniDigitStrip counts={d.counts} /> : null,
+      };
+    }
+    if (f.test === 'digitsMuac') {
+      const d = lastDigits(
+        own.map((c) => c.muacMm),
+        'whole',
+      );
+      return {
+        text: fmt(t.tonight.findings.digitsMuac, { v: fmtNum(f.value, lang, 1) }),
+        chart: d ? <MiniDigitStrip counts={d.counts} /> : null,
+      };
+    }
+    if (f.test === 'flags') {
+      return {
+        text: fmt(t.tonight.findings.flags, { k: Math.round(f.value), n: f.n }),
+        chart: null,
+      };
+    }
+    const ownWhz = own.map((c) => c.z.whz).filter((z): z is number => z !== null);
+    return {
+      text: fmt(f.test === 'wide' ? t.tonight.findings.wide : t.tonight.findings.alike, {
+        v: fmtNum(f.value, lang, 2),
+      }),
+      chart: <MiniSpreadStrip values={ownWhz} allValues={allWhz} />,
+    };
+  };
+
+  return (
+    <section id="tonight" class="board-section">
+      <h2>{t.tonight.title}</h2>
+
+      {/* Urgent referral alert FIRST before any percentage or unit check (Spec chapter 7) */}
+      {survey.urgentRows.length > 0 && (
+        <div class="notice-bar" role="alert">
+          <strong>! {fmt(t.tonight.ill, { n: fmtInt(survey.urgentRows.length, lang) })}</strong>
+          <div style={{ fontSize: '14px', color: 'var(--ink-2)' }} class="num">
+            {fmt(t.tonight.illRows, { rows: survey.urgentRows.join(', ') })}
+          </div>
+        </div>
+      )}
+
+      {/* Evening ruler when dates exist */}
+      {survey.dates.length > 1 && untilDate && (
+        <div style={{ marginBlock: '14px 18px', background: 'var(--panel)', padding: '12px 14px' }}>
+          <div style={{ fontWeight: 600, marginBlockEnd: '6px' }} class="num">
+            {fmt(t.tonight.until, { d: untilDate, n: fmtInt(soFarChildren.length, lang) })}
+          </div>
+          <div class="exp-slider-wrap">
+            <input
+              type="range"
+              class="exp-range"
+              min={0}
+              max={survey.dates.length - 1}
+              step={1}
+              value={dayIdx}
+              aria-label={t.tonight.eveningLabel}
+              aria-valuetext={fmt(t.tonight.until, { d: untilDate, n: soFarChildren.length })}
+              onInput={(e) => setDayIdx(Number((e.currentTarget as HTMLInputElement).value))}
+            />
+            <svg
+              viewBox="0 0 600 58"
+              style={{ display: 'block', width: '100%', height: 'auto' }}
+              aria-hidden="true"
+            >
+              <rect x={0} y={20} width={600} height={32} fill="var(--paper)" stroke="var(--hair)" />
+              {survey.dates.map((d, i) => {
+                const x = 20 + (i / Math.max(1, survey.dates.length - 1)) * 530;
+                return (
+                  <g key={d}>
+                    <line x1={x} x2={x} y1={20} y2={38} stroke="var(--ink)" stroke-width={1.5} />
+                    {(i === 0 || i === survey.dates.length - 1 || i === dayIdx) && (
+                      <text x={x} y={50} font-size={12} fill="var(--ink-2)" text-anchor="middle" class="num">
+                        {d.slice(5)}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+              {(() => {
+                const fx = 20 + (dayIdx / Math.max(1, survey.dates.length - 1)) * 530;
+                return (
+                  <g>
+                    <rect x={fx - 18} y={6} width={36} height={48} rx={2} fill="var(--wood)" />
+                    <line x1={fx} x2={fx} y1={2} y2={56} stroke="var(--wood-dark)" stroke-width={2.5} />
+                  </g>
+                );
+              })()}
+            </svg>
+          </div>
+        </div>
+      )}
+
+      {/* Teams / Clusters toggle */}
+      <div class="tonight-controls no-print">
+        <fieldset class="btn-seg">
+          <legend class="sr-only">{t.tonight.title}</legend>
+          <button
+            type="button"
+            disabled={!hasTeams}
+            aria-pressed={activeBy === 'team'}
+            onClick={() => setBy('team')}
+          >
+            {t.tonight.teams}
+          </button>
+          <button type="button" aria-pressed={activeBy === 'cluster'} onClick={() => setBy('cluster')}>
+            {t.tonight.clusters}
+          </button>
+        </fieldset>
+        {!hasTeams && (
+          <span style={{ fontSize: '15px', color: 'var(--ink-2)' }}>
+            {t.tonight.noTeamHint}{' '}
+            <button type="button" class="btn btn-ghost btn-small" onClick={onLoadDistrictG}>
+              {t.tonight.loadTeamExample}
+            </button>
+          </span>
+        )}
+      </div>
+
+      {/* Look here first */}
+      {firstUnits.length > 0 && (
+        <div class="edge-list" style={{ marginBlockEnd: '18px' }}>
+          {firstUnits.map((u) => (
+            <div key={u.unit} class="edge-row">
+              <div class="edge-left">
+                <div>
+                  {fmt(activeBy === 'team' ? t.tonight.teamUnit : t.tonight.clusterUnit, { u: u.unit })}
+                </div>
+                <div style={{ fontSize: '14px', color: 'var(--ink-2)', fontWeight: 400 }}>
+                  {fmt(t.tonight.childrenCount, { n: fmtInt(u.n, lang) })}
+                </div>
+              </div>
+              <div class="edge-right">
+                <span class="flag-badge flag-first">{t.tonight.first}</span>
+                {u.findings
+                  .filter((f) => f.level === 'first')
+                  .map((f) => {
+                    const info = describeFinding(f, u);
+                    return (
+                      <div key={f.test} style={{ marginBlock: '8px 10px' }}>
+                        <p style={{ margin: '0 0 4px', maxWidth: '64ch' }}>{info.text}</p>
+                        {info.chart}
+                      </div>
+                    );
+                  })}
+                {u.meanWhz !== null && (
+                  <p style={{ fontSize: '14px', color: 'var(--ink-2)', margin: '4px 0 0' }}>
+                    {fmt(t.tonight.meanNote, { m: fmtNum(u.meanWhz, lang, 2) })}
+                  </p>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Could be chance */}
+      {maybeUnits.length > 0 && (
+        <details style={{ marginBlock: '12px' }}>
+          <summary
+            style={{
+              cursor: 'pointer',
+              minHeight: '44px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <span class="flag-badge flag-maybe">{t.tonight.maybe}</span>
+            <span class="num">({maybeUnits.length})</span>
+          </summary>
+          <div class="edge-list" style={{ marginBlockStart: '10px' }}>
+            {maybeUnits.map((u) => (
+              <div key={u.unit} class="edge-row">
+                <div class="edge-left">
+                  <div>
+                    {fmt(activeBy === 'team' ? t.tonight.teamUnit : t.tonight.clusterUnit, { u: u.unit })}
+                  </div>
+                  <div style={{ fontSize: '14px', color: 'var(--ink-2)', fontWeight: 400 }}>{u.n}</div>
+                </div>
+                <div class="edge-right">
+                  {u.findings
+                    .filter((f) => f.level === 'maybe')
+                    .map((f) => (
+                      <p key={f.test} style={{ margin: '0 0 6px', fontSize: '15px', maxWidth: '64ch' }}>
+                        {describeFinding(f, u).text}
+                      </p>
+                    ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+
+      {/* Quiet & Too few */}
+      {quietUnits.length > 0 && (
+        <p style={{ fontSize: '15px', color: 'var(--ink-2)', marginBlock: '10px 4px', maxWidth: '68ch' }}>
+          <strong>{t.tonight.quiet}:</strong>{' '}
+          {quietUnits
+            .map((u) => fmt(activeBy === 'team' ? t.tonight.teamUnit : t.tonight.clusterUnit, { u: u.unit }))
+            .join(', ')}
+        </p>
+      )}
+      {fewUnits.length > 0 && (
+        <p style={{ fontSize: '15px', color: 'var(--ink-2)', marginBlock: '4px 10px', maxWidth: '68ch' }}>
+          <strong>{t.tonight.few}:</strong> {fewUnits.map((u) => `${u.unit} (${u.n})`).join(', ')}
+        </p>
+      )}
+
+      <p style={{ fontSize: '15px', color: 'var(--ink-2)', marginBlock: '14px 8px', maxWidth: '66ch' }}>
+        {t.tonight.odds}
+      </p>
+
+      <div style={{ marginBlock: '14px' }}>
+        <h3>{t.tonight.cannotSeeTitle}</h3>
+        <p style={{ marginBlock: '4px 12px', maxWidth: '66ch', fontSize: '15px', color: 'var(--ink-2)' }}>
+          {t.tonight.cannotSee}
+        </p>
+        <button type="button" class="btn no-print" onClick={() => setSlipOpen((o) => !o)}>
+          {t.tonight.makeSlip}
+        </button>
+      </div>
+
+      {/* Blind re-measurement slip (S13) */}
+      {slipOpen && slipData && (
+        <div style={{ marginBlockStart: '20px', padding: '16px', background: 'var(--panel)' }}>
+          <h3 style={{ marginBlockStart: 0 }}>{t.slip.title}</h3>
+          <p style={{ fontSize: '15px', color: 'var(--ink-2)', maxWidth: '66ch' }}>{t.slip.subtitle}</p>
+
+          {allClusters.length > 0 && (
+            <div
+              class="no-print"
+              style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBlock: '10px 14px' }}
+            >
+              {allClusters.map((cl) => {
+                const on = activeSlipClusters.includes(cl);
+                return (
+                  <label key={cl} class="check-opt" style={{ fontSize: '14px' }}>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() => {
+                        setSelectedClusters(
+                          on ? activeSlipClusters.filter((x) => x !== cl) : [...activeSlipClusters, cl],
+                        );
+                      }}
+                    />
+                    <span class="num">{cl}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+
+          <div class="no-print" style={{ marginBlockEnd: '14px' }}>
+            <button type="button" class="btn" onClick={onPrintSlip}>
+              {t.slip.printSlip}
+            </button>
+          </div>
+
+          <h4>{t.slip.teamHeading}</h4>
+          <div
+            class="table-scroll"
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable table must be keyboard-focusable
+            tabIndex={0}
+          >
+            <table class="data-table print-table">
+              <thead>
+                <tr>
+                  <th>{t.slip.cols.line}</th>
+                  <th>{t.slip.cols.cluster}</th>
+                  {hasTeams && <th>{t.slip.cols.team}</th>}
+                  <th>{t.slip.cols.row}</th>
+                  <th>{t.slip.cols.sex}</th>
+                  <th>{t.slip.cols.months}</th>
+                  <th>{t.slip.cols.kg}</th>
+                  <th>{t.slip.cols.cm}</th>
+                  <th>{t.slip.cols.pos}</th>
+                  <th>{t.slip.cols.arm}</th>
+                  <th>{t.slip.cols.swelling}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {slipData.slip.map((r, i) => (
+                  <tr key={r.row}>
+                    <td class="num">{i + 1}</td>
+                    <td class="num">{r.cluster ?? '—'}</td>
+                    {hasTeams && <td class="num">{r.team ?? '—'}</td>}
+                    <td class="num">{r.row}</td>
+                    <td>{r.sex === 'boy' ? 'M' : r.sex === 'girl' ? 'F' : '—'}</td>
+                    <td class="num">{r.months !== null ? fmtNum(r.months, lang, 1) : '—'}</td>
+                    <td />
+                    <td />
+                    <td />
+                    <td />
+                    <td />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="print-page-break" style={{ marginBlockStart: '24px' }}>
+            <h4>{t.slip.keyHeading}</h4>
+            <p style={{ fontSize: '14px', color: 'var(--ink-2)', maxWidth: '66ch' }}>
+              {t.slip.keyCaveat} ({fmt(t.slip.seed, { seed: slipData.seed >>> 0 })})
+            </p>
+            <div
+              class="table-scroll"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable table must be keyboard-focusable
+              tabIndex={0}
+            >
+              <table class="data-table print-table">
+                <thead>
+                  <tr>
+                    <th>{t.slip.cols.line}</th>
+                    <th>{t.slip.cols.row}</th>
+                    <th>{t.slip.cols.reason}</th>
+                    <th>{t.slip.cols.firstValues}</th>
+                    <th>{t.slip.cols.suspect}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {slipData.key.map((k, i) => {
+                    const orig = rowMap.get(k.row);
+                    return (
+                      <tr key={k.row}>
+                        <td class="num">{i + 1}</td>
+                        <td class="num">{k.row}</td>
+                        <td>{t.slip.reasons[k.reason]}</td>
+                        <td class="num">
+                          {orig
+                            ? `${orig.kg ?? '—'} kg, ${orig.cm ?? '—'} cm${orig.muacMm ? `, ${orig.muacMm} mm` : ''}`
+                            : '—'}
+                        </td>
+                        <td>{k.suspect ? t.slip.suspects[k.suspect] : '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

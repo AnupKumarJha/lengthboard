@@ -11,7 +11,10 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: resolve(import.meta.dirname, 'index.html'),
+        planner: resolve(import.meta.dirname, 'planner.html'),
+        method: resolve(import.meta.dirname, 'method.html'),
         proof: resolve(import.meta.dirname, 'proof.html'),
+        notfound: resolve(import.meta.dirname, '404.html'),
       },
     },
   },
