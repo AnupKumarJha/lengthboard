@@ -2,15 +2,17 @@
 
 Check a child nutrition survey while the children can still be measured again.
 
-**Live tool:** [https://lengthboard.vercel.app](https://lengthboard.vercel.app) (works offline after the first visit; nothing leaves your device)
+[Lengthboard website](https://lengthboard.vercel.app) · Once the site has finished caching, you can work offline. Survey files stay on your device.
 
 ![Lengthboard showing the Kabul survey's height digit pile-up on 0 and 5 alongside the sliding foot-piece measurement-error experiment](docs/screenshot.png)
 
 ## Try it in 60 seconds
 
-**In the browser:** Open [https://lengthboard.vercel.app](https://lengthboard.vercel.app). The published Kabul survey (873 children) is already loaded and answered. Slide the wooden foot-piece to see how random measuring error pushes up wasting rates, or click **Open a survey** to drop your own `.xlsx` or `.csv` file. Switch to French with **FR**.
+**In the browser:** Open [https://lengthboard.vercel.app](https://lengthboard.vercel.app). The published Kabul survey (873 children) is already loaded and answered. Slide the wooden foot-piece to see how random measuring error can change the estimated wasting rate, or click **Open a survey** to drop your own `.xlsx` or `.csv` file. Switch to French with **FR**.
 
-**From the command line** (Node 20 or newer):
+**From the command line** (Node 20 or newer)
+
+Run these examples from the repository root so the sample files are in the working directory.
 
 ```sh
 npx github:AnupKumarJha/lengthboard check data/examples/kabul.csv
@@ -18,26 +20,36 @@ npx github:AnupKumarJha/lengthboard tonight data/examples/two-districts.csv --un
 npx github:AnupKumarJha/lengthboard samplesize --rate 12 --margin 3 --deff 1.6 --clusters 30 --household 6 --under5 18 --nonresponse 5
 ```
 
-**Inside a JavaScript or TypeScript project:**
+**Inside a JavaScript or TypeScript project**
 
 ```sh
 npm install github:AnupKumarJha/lengthboard
 ```
 
 ```ts
+import { readFileSync } from 'node:fs';
 import { analyse, guessMapping, openSheet, readFile } from 'lengthboard';
 
-const [sheet] = readFile(bytes, 'survey.xlsx');
+const bytes = readFileSync('data/examples/kabul.csv');
+const [sheet] = readFile(bytes, 'kabul.csv');
+if (!sheet) throw new Error('No survey sheet found');
 const opened = openSheet(sheet, guessMapping(sheet));
-if (!opened.blocked) {
+if (opened.blocked) {
+  console.log(opened.guards);
+} else {
   const survey = analyse(opened);
   console.log(survey.checks.total, survey.rates);
 }
 ```
 
-## How we know it is right
+## What has been checked
 
-Press one button on the [Proof page](https://lengthboard.vercel.app/proof) to run the exact same 114 checks in your own browser, or run `npm run proof` locally:
+Open the [Proof page](https://lengthboard.vercel.app/proof) to run 114 checks in your browser. To reproduce the table from a fresh clone, run the following commands.
+
+```sh
+npm ci
+npm run proof
+```
 
 | Compared with published values         |  Checks |   Match | Differs |  Fail |
 | -------------------------------------- | ------: | ------: | ------: | ----: |
@@ -50,7 +62,7 @@ Press one button on the [Proof page](https://lengthboard.vercel.app/proof) to ru
 | Sample size planner                    |       8 |       8 |       0 |     0 |
 | **Total**                              | **114** | **113** |   **1** | **0** |
 
-The one explained difference (`c02`) compares the 87 cm weight-for-height table rule against the Kabul file's precomputed column (822 of 873 agree; all 873 match under the 85 cm rule in `c01`), demonstrating how table-rule choice shifts 51 children. Nine larger whole-set comparisons (against official WHO/Stata outputs, 12 WHO printed PDF tables, and WebAssembly R 4.6.0 running `anthro` 1.1.0, `survey` 4.5, and `nipnTK` 0.2.2) are recorded in [docs/VALIDATION.md](docs/VALIDATION.md).
+The one explained difference (`c02`) compares the 87 cm weight-for-height table rule against the Kabul file's precomputed column (822 of 873 agree; all 873 match under the 85 cm rule in `c01`), so 51 z-scores differ at the reported precision. Nine larger whole-set comparisons (against official WHO/Stata outputs, 12 WHO printed PDF tables, and WebAssembly R 4.6.0 running `anthro` 1.1.0, `survey` 4.5, and `nipnTK` 0.2.2) are recorded in [docs/VALIDATION.md](docs/VALIDATION.md).
 
 ## Limits and misuse
 
@@ -58,7 +70,7 @@ The one explained difference (`c02`) compares the 87 cm weight-for-height table 
 - **French is not reviewed yet.** All French copy is machine-drafted and awaiting a French-speaking nutrition professional.
 - **Not for diagnosing or treating a child.** Not for children aged 60 months or older, adults, staff pay or dismissal decisions, or replacing a survey manager.
 - **The plausibility score itself is disputed.** The WHO/UNICEF working group advises against judging a survey by a score; Lengthboard displays both views side by side and never labels a survey with a binary verdict.
-- **Evening checks miss careless measuring that leaves no rounding.** Adding random scatter without digit heaping is detected on only 14% of evenings at 80 children per team; use the printable blind re-measurement slip to catch it.
+- **Evening checks miss careless measuring that leaves no rounding.** In a [six-team simulation](docs/VALIDATION.md#3-per-team-tonight-simulation-performance) with 80 children per team, the affected team was prioritised on 136 of 1,000 evenings. Use independent repeat measurements even on quiet days.
 
 Read [docs/LIMITS.md](docs/LIMITS.md) before using Lengthboard in fieldwork.
 
@@ -66,12 +78,7 @@ Read [docs/LIMITS.md](docs/LIMITS.md) before using Lengthboard in fieldwork.
 
 Lengthboard ships a pure TypeScript core (`src/core/`, zero DOM or network dependencies) with lossless packed WHO 2006 Child Growth Standards LMS tables, a lightweight `.csv`/`.xlsx` reader with 18 unit and coding guards (`G01`–`G18`), SMART plausibility checks alongside the WHO/UNICEF seven-item view, Holm-adjusted per-team evening screening (`Tonight`), Taylor-linearised cluster prevalence with logit intervals, a printable blind re-measurement slip, and the ENA sample-size planner.
 
-| Existing tool               | What it does                                              | Why someone might still want Lengthboard                                                                 |
-| --------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| ENA for SMART               | Reference Windows program (32-bit, listed Jan 2020)       | Runs only on Windows                                                                                     |
-| SMART+                      | Official digital survey platform (app, server, dashboard) | Great when adopted before a survey; Lengthboard opens any existing spreadsheet with no server or account |
-| WHO Anthro Survey Analyser  | Official online z-scores and prevalence                   | Uploads the survey file to a server                                                                      |
-| `anthro`, `nipnTK`, `mwana` | Open, well-tested R packages                              | Require R; Lengthboard checks itself against all three                                                   |
+ENA for SMART and SMART+ support survey teams. WHO Anthro Survey Analyser calculates growth scores and prevalence. Lengthboard is designed for checking an existing CSV or XLSX file locally. The [validation record](docs/VALIDATION.md) includes comparisons with the R packages `anthro`, `nipnTK` and `mwana`.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DPG.md](docs/DPG.md).
 

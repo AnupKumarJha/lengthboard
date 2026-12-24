@@ -274,8 +274,8 @@ function ProofPage() {
               Analyser quick guide.
             </li>
             <li>
-              The swapped-sex guard threshold (e &gt; 0.5, at least 150 children) was set on the same 45 open
-              surveys it was tested on.
+              The swapped-sex guard threshold (e &gt; 0.5, at least 150 children) has no independent accuracy
+              estimate. Check the original coding.
             </li>
             <li>
               The Tonight Holm-adjusted rule is ours; its error rates come from simulation, not field use.

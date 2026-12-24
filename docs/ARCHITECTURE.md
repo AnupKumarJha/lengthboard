@@ -25,7 +25,7 @@ src/
     survey.ts            Taylor linearisation for stratified cluster ratio estimates, logit & linear CIs, DEFF
     rates.ts             Wasting (WHZ & MUAC), stunting, underweight by severity + de Onis 2019 thresholds
     tonight.ts           Per-team and per-cluster evening monitoring with Holm adjustment across 6 tests
-    slip.ts              Seeded blind re-measurement slip (flagged + >=10% random per cluster) and manager key
+    slip.ts              Seeded blind re-measurement slip (flagged + 10% of the rest pooled, at least one per cluster where available) and manager key
     experiment.ts        Precomputed typed-array height-error simulator for interactive ruler dragging
     samplesize.ts        ENA manual nutrition, small-camp, mortality, and household sample-size formulas
     sha256.ts            Pure FIPS 180-4 SHA-256 for input file fingerprints and deterministic seeds
