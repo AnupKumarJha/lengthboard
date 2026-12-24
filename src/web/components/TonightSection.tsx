@@ -5,6 +5,7 @@
  */
 import { useMemo, useState } from 'preact/hooks';
 import {
+  clusterName,
   lastDigits,
   remeasureSlip,
   type Survey,
@@ -111,6 +112,11 @@ export function TonightSection({
       untilDate ? survey.scored.filter((c) => c.measured !== null && c.measured <= untilDate) : survey.scored,
     [survey.scored, untilDate],
   );
+  const rowDates = new Map(survey.scored.map((c) => [c.row, c.measured]));
+  const urgentRows = survey.urgentRows.filter((row) => {
+    const date = rowDates.get(row);
+    return !untilDate || !date || date <= untilDate;
+  });
   const allWhz = useMemo(
     () => soFarChildren.map((c) => c.z.whz).filter((z): z is number => z !== null),
     [soFarChildren],
@@ -125,7 +131,7 @@ export function TonightSection({
 
   const allClusters = useMemo(
     () =>
-      [...new Set(soFarChildren.map((c) => c.cluster).filter((c): c is string => c !== null))].sort((a, b) =>
+      [...new Set(soFarChildren.map(clusterName).filter((c): c is string => c !== null))].sort((a, b) =>
         a.localeCompare(b, 'en', { numeric: true }),
       ),
     [soFarChildren],
@@ -133,38 +139,44 @@ export function TonightSection({
 
   // Default slip scope: chosen evening, or first-level units, or all children
   const defaultClusters = useMemo(() => {
-    if (firstUnits.length > 0) {
+    if (!untilDate && firstUnits.length > 0) {
       return [...new Set(firstUnits.flatMap((u) => u.clusters))];
     }
     return allClusters;
-  }, [firstUnits, allClusters]);
+  }, [firstUnits, allClusters, untilDate]);
 
   const activeSlipClusters = selectedClusters ?? defaultClusters;
 
   const slipData = useMemo(() => {
     if (!slipOpen) return null;
     const set = new Set(activeSlipClusters);
-    const scope =
-      allClusters.length > 0
-        ? soFarChildren.filter((c) => c.cluster !== null && set.has(c.cluster)).map((c) => c.row)
-        : soFarChildren.map((c) => c.row);
+    const scope = soFarChildren
+      .filter((c) => {
+        if (untilDate && c.measured !== untilDate) return false;
+        const name = clusterName(c);
+        return name === null ? selectedClusters === null : set.has(name);
+      })
+      .map((c) => c.row);
     const dayNum = untilDate ? Number(untilDate.replace(/-/g, '')) : 0;
     const seed = seedFrom(fingerprint) ^ dayNum;
-    return { seed, ...remeasureSlip(survey.scored, scope, seed) };
-  }, [
-    slipOpen,
-    activeSlipClusters,
-    allClusters.length,
-    soFarChildren,
-    untilDate,
-    fingerprint,
-    survey.scored,
-  ]);
+    return { seed, ...remeasureSlip(soFarChildren, scope, seed) };
+  }, [slipOpen, activeSlipClusters, selectedClusters, soFarChildren, untilDate, fingerprint, survey.scored]);
 
+  const slipGroups = useMemo(() => {
+    const groups = new Map<string, number[]>();
+    slipData?.slip.forEach((row, i) => {
+      const name = (hasTeams ? row.team : row.cluster) ?? '—';
+      const list = groups.get(name) ?? [];
+      list.push(i);
+      groups.set(name, list);
+    });
+    return [...groups];
+  }, [slipData, hasTeams]);
+  const hasLabel = slipData?.slip.some((r) => r.label);
   const rowMap = useMemo(() => new Map(survey.scored.map((c) => [c.row, c])), [survey.scored]);
 
   const describeFinding = (f: UnitFinding, u: UnitReport) => {
-    const own = soFarChildren.filter((c) => c[activeBy] === u.unit);
+    const own = soFarChildren.filter((c) => (activeBy === 'team' ? c.team : clusterName(c)) === u.unit);
     if (f.test === 'digitsHeight') {
       const d = lastDigits(
         own.map((c) => c.cm),
@@ -219,11 +231,11 @@ export function TonightSection({
       <h2>{t.tonight.title}</h2>
 
       {/* Urgent referral alert FIRST before any percentage or unit check (Spec chapter 7) */}
-      {survey.urgentRows.length > 0 && (
+      {urgentRows.length > 0 && (
         <div class="notice-bar" role="alert">
-          <strong>! {fmt(t.tonight.ill, { n: fmtInt(survey.urgentRows.length, lang) })}</strong>
+          <strong>! {fmt(t.tonight.ill, { n: fmtInt(urgentRows.length, lang) })}</strong>
           <div style={{ fontSize: '14px', color: 'var(--ink-2)' }} class="num">
-            {fmt(t.tonight.illRows, { rows: survey.urgentRows.join(', ') })}
+            {fmt(t.tonight.illRows, { rows: urgentRows.join(', ') })}
           </div>
         </div>
       )}
@@ -244,7 +256,10 @@ export function TonightSection({
               value={dayIdx}
               aria-label={t.tonight.eveningLabel}
               aria-valuetext={fmt(t.tonight.until, { d: untilDate, n: soFarChildren.length })}
-              onInput={(e) => setDayIdx(Number((e.currentTarget as HTMLInputElement).value))}
+              onInput={(e) => {
+                setSelectedClusters(null);
+                setDayIdx(Number((e.currentTarget as HTMLInputElement).value));
+              }}
             />
             <svg
               viewBox="0 0 600 58"
@@ -412,7 +427,7 @@ export function TonightSection({
 
       {/* Blind re-measurement slip (S13) */}
       {slipOpen && slipData && (
-        <div style={{ marginBlockStart: '20px', padding: '16px', background: 'var(--panel)' }}>
+        <div class="blind-slip">
           <h3 style={{ marginBlockStart: 0 }}>{t.slip.title}</h3>
           <p style={{ fontSize: '15px', color: 'var(--ink-2)', maxWidth: '66ch' }}>{t.slip.subtitle}</p>
 
@@ -442,53 +457,67 @@ export function TonightSection({
           )}
 
           <div class="no-print" style={{ marginBlockEnd: '14px' }}>
-            <button type="button" class="btn" onClick={onPrintSlip}>
+            <button type="button" class="btn" disabled={!slipGroups.length} onClick={onPrintSlip}>
               {t.slip.printSlip}
             </button>
           </div>
 
-          <h4>{t.slip.teamHeading}</h4>
-          <div
-            class="table-scroll"
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable table must be keyboard-focusable
-            tabIndex={0}
-          >
-            <table class="data-table print-table">
-              <thead>
-                <tr>
-                  <th>{t.slip.cols.line}</th>
-                  <th>{t.slip.cols.cluster}</th>
-                  {hasTeams && <th>{t.slip.cols.team}</th>}
-                  <th>{t.slip.cols.row}</th>
-                  <th>{t.slip.cols.sex}</th>
-                  <th>{t.slip.cols.months}</th>
-                  <th>{t.slip.cols.kg}</th>
-                  <th>{t.slip.cols.cm}</th>
-                  <th>{t.slip.cols.pos}</th>
-                  <th>{t.slip.cols.arm}</th>
-                  <th>{t.slip.cols.swelling}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {slipData.slip.map((r, i) => (
-                  <tr key={r.row}>
-                    <td class="num">{i + 1}</td>
-                    <td class="num">{r.cluster ?? '—'}</td>
-                    {hasTeams && <td class="num">{r.team ?? '—'}</td>}
-                    <td class="num">{r.row}</td>
-                    <td>{r.sex === 'boy' ? 'M' : r.sex === 'girl' ? 'F' : '—'}</td>
-                    <td class="num">{r.months !== null ? fmtNum(r.months, lang, 1) : '—'}</td>
-                    <td />
-                    <td />
-                    <td />
-                    <td />
-                    <td />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
+          {slipGroups.map(([name, indices]) => (
+            <section key={name} class="slip-group">
+              <h4>
+                {fmt(hasTeams ? t.tonight.teamUnit : t.tonight.clusterUnit, { u: name })} ·{' '}
+                {t.slip.teamHeading} {untilDate}
+              </h4>
+              <div
+                class="table-scroll"
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable table must be keyboard-focusable
+                tabIndex={0}
+              >
+                <table class="data-table print-table">
+                  <thead>
+                    <tr>
+                      <th>{t.slip.cols.line}</th>
+                      <th>{t.slip.cols.cluster}</th>
+                      {hasTeams && <th>{t.slip.cols.team}</th>}
+                      <th>{t.slip.cols.row}</th>
+                      {hasLabel && <th>{t.slip.cols.id}</th>}
+                      <th>{t.slip.cols.sex}</th>
+                      <th>{t.slip.cols.months}</th>
+                      <th>{t.slip.cols.kg}</th>
+                      <th>{t.slip.cols.cm}</th>
+                      <th>{t.slip.cols.pos}</th>
+                      <th>{t.slip.cols.arm}</th>
+                      <th>{t.slip.cols.swelling}</th>
+                      <th>{lang === 'fr' ? 'Heure et initiales' : 'Time and initials'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {indices.map((i) => {
+                      const r = slipData.slip[i];
+                      if (!r) return null;
+                      return (
+                        <tr key={r.row}>
+                          <td class="num">{i + 1}</td>
+                          <td class="num">{r.cluster ?? '—'}</td>
+                          {hasTeams && <td class="num">{r.team ?? '—'}</td>}
+                          <td class="num">{r.row}</td>
+                          {hasLabel && <td>{r.label}</td>}
+                          <td>{r.sex === 'boy' ? 'M' : r.sex === 'girl' ? 'F' : '—'}</td>
+                          <td class="num">{r.months !== null ? fmtNum(r.months, lang, 1) : '—'}</td>
+                          <td />
+                          <td />
+                          <td />
+                          <td />
+                          <td />
+                          <td />
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))}
           <div class="print-page-break" style={{ marginBlockStart: '24px' }}>
             <h4>{t.slip.keyHeading}</h4>
             <p style={{ fontSize: '14px', color: 'var(--ink-2)', maxWidth: '66ch' }}>
@@ -519,7 +548,7 @@ export function TonightSection({
                         <td>{t.slip.reasons[k.reason]}</td>
                         <td class="num">
                           {orig
-                            ? `${orig.kg ?? '—'} kg, ${orig.cm ?? '—'} cm${orig.muacMm ? `, ${orig.muacMm} mm` : ''}`
+                            ? `${orig.kg === null ? '—' : fmtNum(orig.kg, lang, 2)} kg, ${orig.cm === null ? '—' : fmtNum(orig.cm, lang, 2)} cm${orig.muacMm ? `, ${orig.muacMm} mm` : ''}`
                             : '—'}
                         </td>
                         <td>{k.suspect ? t.slip.suspects[k.suspect] : '—'}</td>

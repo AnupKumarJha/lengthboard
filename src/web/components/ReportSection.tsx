@@ -7,6 +7,7 @@ import {
   beyond,
   blindSpot,
   childrenToCsv,
+  clusterName,
   findRate,
   flaggedRowsToCsv,
   LIMITED,
@@ -16,6 +17,7 @@ import {
   VERSION,
 } from '../../core/index.ts';
 import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../i18n/index.ts';
+import { guardText } from './OpenSurveySheet.tsx';
 
 interface ReportSectionProps {
   survey: Survey;
@@ -55,6 +57,22 @@ export function ReportSection({
   const wFixed = findRate(survey.rates, 'wasting', 'all', 'fixed');
   const sFixed = findRate(survey.rates, 'wasting', 'severe', 'fixed');
 
+  const summary = (e: typeof wSurvey) =>
+    !e
+      ? '—'
+      : e.n < 30
+        ? fmt(t.rates.countsOnly, { cases: e.cases, n: e.n })
+        : `${fmtNum(100 * e.rate, lang, 1)}%`;
+  const rule =
+    survey.table === 'age'
+      ? lang === 'fr'
+        ? 'âge'
+        : 'age'
+      : survey.table === 'recorded'
+        ? lang === 'fr'
+          ? 'position'
+          : 'position'
+        : `${String(survey.table)} cm`;
   const flaggedList = useMemo(() => {
     const ref = referenceOf(survey.scored);
     return survey.scored
@@ -176,15 +194,15 @@ export function ReportSection({
         <header style={{ marginBlockEnd: '14px' }}>
           <h3 style={{ margin: '0 0 4px', fontSize: '24px' }}>{title || fileName}</h3>
           <p style={{ margin: 0, fontSize: '14px', color: 'var(--ink-2)' }} class="num">
-            {fmtInt(survey.opened.rowsRead, lang)} rows · {fmtInt(survey.scored.length, lang)} children ·
-            Lengthboard {VERSION} · {t.rates.tableLine}: {String(survey.table)}
+            {fmtInt(survey.opened.rowsRead, lang)} {lang === 'fr' ? 'lignes' : 'rows'} ·{' '}
+            {fmtInt(survey.scored.length, lang)} {lang === 'fr' ? 'enfants' : 'children'} · Lengthboard{' '}
+            {VERSION} · {t.rates.tableLine}: {rule}
           </p>
         </header>
 
         <p style={{ fontSize: '15px', marginBlock: '8px' }}>
-          <strong>{t.rates.wasting}:</strong>{' '}
-          {wSurvey ? `${fmtNum(wSurvey.rate * 100, lang, 1)}% (${t.rates.surveyRule})` : '—'} ·{' '}
-          {wFixed ? `${fmtNum(wFixed.rate * 100, lang, 1)}% (${t.rates.fixedRule})` : '—'}
+          <strong>{t.rates.wasting}:</strong> {summary(wSurvey)} ({t.rates.surveyRule}) · {summary(wFixed)} (
+          {t.rates.fixedRule})
         </p>
 
         {bs.severeImpossible && survey.limits.survey.low.whz !== undefined && sFixed && (
@@ -194,7 +212,7 @@ export function ReportSection({
               {fmt(t.rates.blind, {
                 low: fmtNum(survey.limits.survey.low.whz, lang, 2),
                 n: sFixed.cases,
-                p: fmtNum(sFixed.rate * 100, lang, 1),
+                p: sFixed.n >= 30 ? summary(sFixed) : '',
               })}
             </strong>
           </p>
@@ -206,6 +224,21 @@ export function ReportSection({
           </p>
         )}
 
+        <p>
+          {lang === 'fr'
+            ? '6 à 59 mois. Si l’âge manque, taille de 65 à 110 cm.'
+            : 'Ages 6–59 months. If age is unknown, height must be 65–110 cm.'}
+        </p>
+        {survey.opened.guards.length > 0 && (
+          <details open>
+            <summary>{t.mapping.notesTitle}</summary>
+            <ul>
+              {survey.opened.guards.map((g, i) => (
+                <li key={i}>{guardText(g, lang)}</li>
+              ))}
+            </ul>
+          </details>
+        )}
         {repairsLog.length > 0 && (
           <div style={{ fontSize: '14px', color: 'var(--ink-2)', marginBlock: '8px' }}>
             <strong>{t.report.repairs}:</strong>
@@ -217,9 +250,12 @@ export function ReportSection({
           </div>
         )}
 
-        {includeLinear && wSurvey?.linear && (
+        {includeLinear && wSurvey?.linear && wSurvey.n >= 30 && (
           <p style={{ fontSize: '14px', color: 'var(--ink-2)' }} class="num">
-            Linear 95% range (wasting, survey limits): {fmtNum(wSurvey.linear[0] * 100, lang, 1)}% to{' '}
+            {lang === 'fr'
+              ? 'Intervalle linéaire à 95 % (émaciation, limites de l’enquête)'
+              : 'Linear 95% range (wasting, survey limits)'}{' '}
+            {fmtNum(wSurvey.linear[0] * 100, lang, 1)}% {lang === 'fr' ? 'à' : 'to'}{' '}
             {fmtNum(wSurvey.linear[1] * 100, lang, 1)}%
           </p>
         )}
@@ -231,10 +267,21 @@ export function ReportSection({
               {survey.teams.map((u) => (
                 <li key={u.unit}>
                   {fmt(t.tonight.teamUnit, { u: u.unit })} (n={u.n}):{' '}
-                  {u.findings
-                    .filter((f) => f.level !== 'quiet')
-                    .map((f) => `${f.test} [${f.level}]`)
-                    .join(', ') || t.tonight.quiet}
+                  {u.tooFew
+                    ? t.tonight.few
+                    : u.findings
+                        .filter((f) => f.level !== 'quiet')
+                        .map((f) =>
+                          [
+                            t.tonight[f.level],
+                            f.test === 'flags'
+                              ? t.checks.items.flagged.name
+                              : f.test === 'wide' || f.test === 'alike'
+                                ? t.checks.items.spread.name
+                                : t.checks.items[f.test].name,
+                          ].join(' — '),
+                        )
+                        .join(', ') || t.tonight.quiet}
                 </li>
               ))}
             </ul>
@@ -244,7 +291,8 @@ export function ReportSection({
         {includeRows && flaggedList.length > 0 && (
           <div style={{ marginBlockStart: '14px' }}>
             <h4>
-              {t.checks.items.flagged.name} ({flaggedList.length})
+              {lang === 'fr' ? 'Lignes hors limites (tous indices)' : 'Rows beyond limits (all indices)'} (
+              {flaggedList.length})
             </h4>
             <div
               class="table-scroll"
@@ -263,10 +311,10 @@ export function ReportSection({
                   </tr>
                 </thead>
                 <tbody>
-                  {flaggedList.slice(0, 60).map(({ c, sus }) => (
+                  {flaggedList.map(({ c, sus }) => (
                     <tr key={c.row}>
                       <td class="num">{c.row}</td>
-                      <td class="num">{c.cluster ?? '—'}</td>
+                      <td class="num">{clusterName(c) ?? '—'}</td>
                       <td class="num">{c.z.whz !== null ? fmtNum(c.z.whz, lang, 2) : '—'}</td>
                       <td class="num">{c.z.haz !== null ? fmtNum(c.z.haz, lang, 2) : '—'}</td>
                       <td class="num">{c.z.waz !== null ? fmtNum(c.z.waz, lang, 2) : '—'}</td>
@@ -279,6 +327,11 @@ export function ReportSection({
           </div>
         )}
 
+        <p class="print-only">
+          {lang === 'fr' ? 'Sources et méthode' : 'Sources and method'} · WHO Child Growth Standards (2006) ·
+          SMART Plausibility Check (2015), p. 6 · WHO Anthro Survey Analyser, pp. 63–64 ·
+          lengthboard.vercel.app/method
+        </p>
         <footer style={{ marginBlockStart: '16px', fontSize: '13px', color: 'var(--ink-2)' }}>
           <p style={{ margin: '4px 0', wordBreak: 'break-all' }} class="num">
             {t.report.fingerprint}: {fingerprint}

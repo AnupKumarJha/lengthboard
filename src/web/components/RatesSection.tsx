@@ -37,7 +37,17 @@ function CaliperBar({
   showLinear: boolean;
   lang: Lang;
 }) {
-  const minPct = showLinear ? -5 : 0;
+  const edges = [estSurvey, estFixed].flatMap((e) =>
+    !e || e.n < 30
+      ? []
+      : [
+          e.rate * 100,
+          ...((showLinear ? e.linear : e.interval) ?? []).map((v) => 100 * v),
+          100 * (e.upperIfNone ?? 0),
+        ],
+  );
+  maxPct = Math.max(maxPct, Math.ceil(Math.max(...edges) / 5) * 5);
+  const minPct = showLinear ? Math.floor(Math.min(-5, ...edges) / 5) * 5 : 0;
   const span = maxPct - minPct;
   const xOf = (pct: number) => 12 + ((Math.max(minPct, Math.min(maxPct, pct)) - minPct) / span) * 296;
   const zeroX = xOf(0);
@@ -106,8 +116,8 @@ function CaliperBar({
 
 function MuacTape({ values, lang }: { values: readonly number[]; lang: Lang }) {
   const t = dicts[lang];
-  const minMm = 90;
-  const maxMm = 200;
+  const minMm = Math.min(90, Math.floor(Math.min(...values) / 10) * 10);
+  const maxMm = Math.max(200, Math.ceil(Math.max(...values) / 10) * 10);
   const xOf = (mm: number) => 12 + ((Math.max(minMm, Math.min(maxMm, mm)) - minMm) / (maxMm - minMm)) * 576;
   const ticks: number[] = [];
   for (let m = minMm; m <= maxMm; m += 5) ticks.push(m);
@@ -116,7 +126,7 @@ function MuacTape({ values, lang }: { values: readonly number[]; lang: Lang }) {
   const counts = new Map<number, number>();
   let maxCnt = 1;
   for (const v of values) {
-    const k = Math.round(v);
+    const k = Math.floor(v);
     if (k < minMm || k > maxMm) continue;
     const n = (counts.get(k) ?? 0) + 1;
     counts.set(k, n);
@@ -150,9 +160,9 @@ function MuacTape({ values, lang }: { values: readonly number[]; lang: Lang }) {
 
         {/* The coloured MUAC tape: red < 115, yellow 115-125, green >= 125, each outlined in 1.5px ink */}
         <rect
-          x={xOf(90)}
+          x={xOf(minMm)}
           y={52}
-          width={xOf(115) - xOf(90)}
+          width={xOf(115) - xOf(minMm)}
           height={28}
           fill="var(--tape-red)"
           stroke="var(--ink)"
@@ -170,7 +180,7 @@ function MuacTape({ values, lang }: { values: readonly number[]; lang: Lang }) {
         <rect
           x={xOf(125)}
           y={52}
-          width={xOf(200) - xOf(125)}
+          width={xOf(maxMm) - xOf(125)}
           height={28}
           fill="var(--tape-green)"
           stroke="var(--ink)"
@@ -227,7 +237,10 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
   const stuntingSurvey = findRate(survey.rates, 'stunting', 'all', 'survey');
   const hasClusters = survey.scored.some((c) => c.cluster !== null);
   const hasPosition = survey.scored.some((c) => c.position !== null);
-  const muacValues = survey.scored.map((c) => c.muacMm).filter((m): m is number => m !== null);
+  const muacValues = survey.scored
+    .filter((c) => c.months === null || c.months >= 6)
+    .map((c) => c.muacMm)
+    .filter((m): m is number => m !== null);
 
   const formatEst = (est: Estimate | null): { main: string; negative: boolean; rough: boolean } => {
     if (!est) return { main: '—', negative: false, rough: false };
@@ -253,10 +266,12 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
     const toWord = lang === 'fr' ? 'à' : 'to';
     const ofWord = lang === 'fr' ? 'sur' : 'of';
     const negative = Boolean(showLinear && rng && rng[0] < 0);
-    const rough = est.df > 0 && est.df < 10;
+    const rough = Boolean(rng) && est.df > 0 && est.df < 10;
     const rngTxt = rng
       ? ` (${fmtNum(rng[0] * 100, lang, 1)} ${toWord} ${fmtNum(rng[1] * 100, lang, 1)}%)`
-      : '';
+      : est.df < 1
+        ? t.rates.noDf
+        : '';
     return {
       main: `${pct}${rngTxt}, ${est.cases} ${ofWord} ${fmtInt(est.n, lang)}`,
       negative,
@@ -298,7 +313,15 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
   const sensList = [...sensMap.entries()]
     .map(([rule, v]) => {
       const name =
-        rule === 'age' ? (lang === 'fr' ? 'âge' : 'age') : rule === 'recorded' ? 'recorded' : `${rule} cm`;
+        rule === 'age'
+          ? lang === 'fr'
+            ? 'âge'
+            : 'age'
+          : rule === 'recorded'
+            ? lang === 'fr'
+              ? 'position'
+              : 'recorded'
+            : `${rule} cm`;
       const a = v.survey != null ? `${fmtNum(v.survey * 100, lang, 1)}%` : '—';
       const b = v.fixed != null ? `${fmtNum(v.fixed * 100, lang, 1)}%` : '—';
       return `${name}: ${a} / ${b}`;
@@ -316,12 +339,13 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
             {fmt(t.rates.blind, {
               low: fmtNum(survey.limits.survey.low.whz, lang, 2),
               n: fixedSam.cases,
-              p: fmtNum(fixedSam.rate * 100, lang, 1),
+              p: fixedSam.n >= 30 ? `${fmtNum(fixedSam.rate * 100, lang, 1)}%` : '',
             })}
           </strong>
         </div>
       )}
 
+      <p>{t.report.notForClinic}</p>
       {!hasClusters && <p style={{ fontSize: '15px', color: 'var(--ink-2)' }}>{t.rates.srsNote}</p>}
 
       <div
@@ -403,7 +427,7 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
                       {!grp.armOnly && estF && (
                         <div class="rate-row-sub num">
                           {fF.main} — {t.rates.fixedRule}
-                          {fF.negative ? ` (${t.rates.negativeNote})` : ''}
+                          {fF.rough && t.rates.roughRange} {fF.negative ? ` (${t.rates.negativeNote})` : ''}
                         </div>
                       )}
                     </div>
@@ -431,7 +455,7 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
         {fmt(t.rates.tableSensitivity, { list: sensList })}
       </p>
 
-      {wastingSurvey && wastingSurvey.deff !== null && hasClusters && (
+      {wastingSurvey && wastingSurvey.n >= 30 && wastingSurvey.deff !== null && hasClusters && (
         <p style={{ fontSize: '14px', color: 'var(--ink-2)', marginBlock: '4px' }}>
           {fmt(t.rates.deffLine, {
             deff: fmtNum(wastingSurvey.deff, lang, 2),

@@ -360,6 +360,12 @@ label.check-opt input[type="checkbox"] {
   margin-inline-start: 16px;
 }
 
+.blind-slip {
+  margin-block-start: 20px;
+  padding: 16px;
+  background: var(--panel);
+}
+
 /* Experiment strip */
 .exp-strip {
   margin-block-start: 14px;
@@ -376,12 +382,14 @@ label.check-opt input[type="checkbox"] {
 }
 
 .exp-slider-wrap {
+  min-height: 44px;
   position: relative;
   direction: ltr;
   margin-block: 4px 8px;
 }
 
 .exp-range {
+  z-index: 1;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -391,11 +399,27 @@ label.check-opt input[type="checkbox"] {
   margin: 0;
 }
 
-.exp-range:focus-visible + .exp-svg {
+.exp-range:focus-visible + svg {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
+.mobile-references {
+  display: none;
+}
+@media (max-width: 699px) {
+  .ruler-references {
+    display: none;
+  }
+  .mobile-references {
+    display: block;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .exp-svg text.num {
+    font-size: 25px;
+  }
+}
 .exp-rates {
   display: flex;
   flex-wrap: wrap;
@@ -1023,5 +1047,79 @@ body:has(dialog[open]) {
     animation-duration: 0.01ms;
     transition-duration: 0.01ms;
     scroll-behavior: auto;
+  }
+}
+
+@media print {
+  body .no-print,
+  body .digit-detail,
+  body .folded-board button,
+  body .skip-link,
+  body:not([data-slip]) #tonight,
+  body[data-slip] .reading-col > :not(#tonight),
+  body[data-slip] #tonight > :not(.blind-slip) {
+    /* biome-ignore lint/complexity/noImportantStyles: Print overrides inline screen controls. */
+    display: none !important;
+  }
+  body .checks-col-hidden,
+  body .checks-columns,
+  body .edge-list {
+    display: block;
+  }
+  .board-section,
+  .blind-slip {
+    margin: 0;
+    padding: 0;
+  }
+  .edge-row,
+  tr,
+  .notice-bar,
+  .tape-box {
+    break-inside: avoid;
+  }
+  .edge-row {
+    margin-bottom: 8pt;
+  }
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+  .table-scroll {
+    overflow: visible;
+    max-height: none;
+  }
+  body .headline-block .table-scroll {
+    display: none;
+  }
+  .print-table {
+    table-layout: fixed;
+  }
+  .print-table th,
+  .print-table td {
+    overflow-wrap: anywhere;
+    font-size: 9pt;
+    padding: 3pt;
+  }
+  .blind-slip td {
+    height: 9mm;
+  }
+  .checks-columns > div,
+  #checks,
+  #report,
+  #rates {
+    break-before: page;
+  }
+  .checks-columns > div:first-child {
+    break-before: auto;
+  }
+  .folded-wrap {
+    break-inside: avoid;
+  }
+  .reading-col {
+    overflow-wrap: anywhere;
+  }
+  .slip-group + .slip-group {
+    break-before: page;
   }
 }

@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { chanceBand, lastDigit } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, type Lang } from '../i18n/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../i18n/index.ts';
 
 export interface FoldedItem {
   row: number;
@@ -70,19 +70,21 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
     // Build strokes (sampled by scaleFactor for > 5000 rows)
     const digitIndex = new Array<number>(10).fill(0);
     const strokes: { digit: number; slot: number; rawFrac: number; row: number }[] = [];
-    for (let i = 0; i < items.length; i += scaleFactor) {
+    for (let i = 0; i < items.length; i++) {
       const item = items[i] as FoldedItem;
       const d = lastDigit(item.value, unit);
+      // Thin each digit independently. A fixed stride through sorted rows can erase entire digits.
       const slot = digitIndex[d] ?? 0;
       digitIndex[d] = slot + 1;
+      if (slot % scaleFactor !== 0) continue;
       strokes.push({
         digit: d,
-        slot,
+        slot: slot / scaleFactor,
         rawFrac: (item.value - minVal) / span,
         row: item.row,
       });
     }
-    const maxSlots = Math.max(1, ...digitIndex);
+    const maxSlots = Math.max(1, Math.ceil(maxCount / scaleFactor));
     return { n, counts, unitPerDigit, maxCount, maxSlots, band, strokes, scaleFactor };
   }, [items, unit]);
 
@@ -126,7 +128,7 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
   const availMarksW = Math.max(80, width - marksStart - countSpace);
   const pitch = availMarksW / Math.max(1, maxVisualUnits);
   const xForCount = (c: number) => {
-    const slots = c / data.scaleFactor;
+    const slots = Math.ceil(c / data.scaleFactor);
     return marksStart + (slots + Math.floor(Math.max(0, slots - 1) / 10)) * pitch;
   };
 
@@ -233,7 +235,7 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
           viewBox={`0 0 ${width} ${boardH + 24}`}
           style={{ display: 'block', position: 'relative', zIndex: 2, pointerEvents: 'none' }}
           role="img"
-          aria-label={t.ruler.foldedTitle}
+          aria-label={unit === 'whole' ? t.rates.tapeTitle : t.ruler.foldedTitle}
         >
           <rect x={0} y={0} width={edgeX} height={boardH} fill="var(--panel)" />
           <rect x={edgeX} y={0} width={edgeW} height={boardH} fill="var(--wood)" />
@@ -353,7 +355,7 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
                 <tr key={d}>
                   <td class="num">{d}</td>
                   <td class="num-cell num">{fmtInt(c, lang)}</td>
-                  <td class="num-cell num">{data.n > 0 ? ((100 * c) / data.n).toFixed(1) : '0.0'}%</td>
+                  <td class="num-cell num">{fmtNum(data.n > 0 ? (100 * c) / data.n : 0, lang, 1)}%</td>
                 </tr>
               ))}
             </tbody>

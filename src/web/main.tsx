@@ -10,6 +10,7 @@ import { render } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   analyse,
+  clusterName,
   findRate,
   guessMapping,
   lastDigits,
@@ -31,7 +32,7 @@ import { type LoadedSurvey, OpenSurveySheet } from './components/OpenSurveySheet
 import { RatesSection } from './components/RatesSection.tsx';
 import { ReportSection } from './components/ReportSection.tsx';
 import { TonightSection } from './components/TonightSection.tsx';
-import { dicts, fmt, fmtInt, type Lang, loadLang, saveLang } from './i18n/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, type Lang, loadLang, saveLang } from './i18n/index.ts';
 
 async function loadKabulExample(): Promise<LoadedSurvey> {
   const { kabulCsv } = await import('../data/kabul.generated.ts');
@@ -62,7 +63,9 @@ async function loadDistrictExample(onlyG: boolean): Promise<LoadedSurvey> {
     };
     name = 'district-g.csv';
   }
-  const bytes = new TextEncoder().encode(twoDistrictsCsv);
+  const bytes = new TextEncoder().encode(
+    onlyG ? `${sheet.rows.map((r) => r.join(',')).join('\n')}\n` : twoDistrictsCsv,
+  );
   return {
     name,
     fingerprint: sha256Hex(bytes),
@@ -96,12 +99,17 @@ function App() {
   // Reset synthetic experiment to 0 before printing or jumping to the Report section
   useEffect(() => {
     const onBeforePrint = () => setErrorCm(0);
+    const afterPrint = () => {
+      delete document.body.dataset.slip;
+    };
+    window.addEventListener('afterprint', afterPrint);
     const onHashChange = () => {
       if (window.location.hash === '#report') setErrorCm(0);
     };
     window.addEventListener('beforeprint', onBeforePrint);
     window.addEventListener('hashchange', onHashChange);
     return () => {
+      window.removeEventListener('afterprint', afterPrint);
       window.removeEventListener('beforeprint', onBeforePrint);
       window.removeEventListener('hashchange', onHashChange);
     };
@@ -184,7 +192,7 @@ function App() {
       foldedItems.push({
         row: c.row,
         value: val,
-        unitLabel: unitKind === 'team' ? c.team : unitKind === 'cluster' ? c.cluster : null,
+        unitLabel: unitKind === 'team' ? c.team : unitKind === 'cluster' ? clusterName(c) : null,
       });
     }
   } else {
@@ -193,7 +201,7 @@ function App() {
       foldedItems.push({
         row: c.row,
         value: c.muacMm,
-        unitLabel: unitKind === 'team' ? c.team : unitKind === 'cluster' ? c.cluster : null,
+        unitLabel: unitKind === 'team' ? c.team : unitKind === 'cluster' ? clusterName(c) : null,
       });
     }
   }
@@ -209,13 +217,14 @@ function App() {
     const share05 = recordedHeightDigits.endIn0or5 / recordedHeightDigits.n;
     const allWhole = recordedHeightDigits.counts[0] === recordedHeightDigits.n;
     if (allWhole) return t.headline.whole;
-    if (recordedHeightDigits.score > 20 && share05 >= 0.5) return t.headline.half;
-    if (recordedHeightDigits.score > 12 && share05 >= 1 / 3) return t.headline.third;
-    if (recordedHeightDigits.score > 12) return fmt(t.headline.percent, { p: Math.round(share05 * 100) });
+    if (recordedHeightDigits.score > 20 && share05 > 0.5) return t.headline.half;
+    if (recordedHeightDigits.score > 12 && share05 > 1 / 3) return t.headline.third;
+    if (recordedHeightDigits.score > 12 || share05 > 1 / 3)
+      return fmt(t.headline.percent, { p: Math.round(share05 * 100) });
     return t.headline.none;
   })();
 
-  const clusterCount = new Set(survey.scored.map((c) => c.cluster).filter(Boolean)).size;
+  const clusterCount = new Set(survey.scored.map(clusterName).filter(Boolean)).size;
   const teamCount = new Set(survey.scored.map((c) => c.team).filter(Boolean)).size;
   const dateSpan =
     survey.dates.length > 1
@@ -224,6 +233,9 @@ function App() {
         ? ` · ${survey.dates[0]}`
         : '';
 
+  const enoughForRates = (['survey', 'fixed'] as const).every(
+    (rule) => (findRate(survey.rates, 'wasting', 'all', rule)?.n ?? 0) >= 30,
+  );
   const wastingSurvey =
     errorCm > 0 && expState
       ? expState.wasting.survey
@@ -256,7 +268,10 @@ function App() {
         )}
 
         <div class="reading-col" key={loaded.fingerprint + loaded.sheet.name}>
-          <nav class="section-bar no-print" aria-label="Survey sections">
+          <nav
+            class="section-bar no-print"
+            aria-label={lang === 'fr' ? 'Rubriques de l’enquête' : 'Survey sections'}
+          >
             <a href="#ruler">
               {errorCm > 0 && <span class="hatched-dot" aria-hidden="true" />}
               {t.nav.ruler}
@@ -267,6 +282,25 @@ function App() {
             <a href="#report">{t.nav.report}</a>
           </nav>
 
+          <div class="print-only summary-sheet">
+            <h2>
+              {loaded.name} · {t.rates.wasting}
+            </h2>
+            {(['survey', 'fixed'] as const).map((rule) => {
+              const est = findRate(survey.rates, 'wasting', 'all', rule);
+              return (
+                <p key={rule}>
+                  {rule === 'survey' ? t.rates.surveyRule : t.rates.fixedRule} —{' '}
+                  {est
+                    ? est.n < 30
+                      ? fmt(t.rates.countsOnly, { cases: est.cases, n: est.n })
+                      : `${fmtNum(est.rate * 100, lang, 1)}%`
+                    : '—'}
+                </p>
+              );
+            })}
+            <p>{t.report.notForClinic}</p>
+          </div>
           <section id="ruler" style={{ scrollMarginTop: '56px' }}>
             <div class="headline-block">
               <h1>{headline}</h1>
@@ -334,7 +368,7 @@ function App() {
               onChange={setErrorCm}
               wastingSurvey={wastingSurvey}
               wastingFixed={wastingFixed}
-              canRun={hasHeights && hasWeights}
+              canRun={hasHeights && hasWeights && enoughForRates}
               lang={lang}
             />
           </section>
@@ -346,6 +380,7 @@ function App() {
             onLoadDistrictG={() => handleLoadExample('districtG')}
             onPrintSlip={() => {
               setErrorCm(0);
+              document.body.dataset.slip = 'true';
               window.print();
             }}
           />
@@ -360,7 +395,10 @@ function App() {
             fingerprint={loaded.fingerprint}
             repairsLog={loaded.repairsLog}
             lang={lang}
-            onBeforePrint={() => setErrorCm(0)}
+            onBeforePrint={() => {
+              delete document.body.dataset.slip;
+              setErrorCm(0);
+            }}
           />
         </div>
       </main>

@@ -5,13 +5,16 @@
  */
 import { useState } from 'preact/hooks';
 import {
+  beyond,
   type CheckKey,
   type CheckResult,
   casesPerCluster,
   expectedAges,
   lastDigits,
+  moments,
   rateFromSpread,
   type Survey,
+  within,
 } from '../../core/index.ts';
 import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../i18n/index.ts';
 
@@ -116,13 +119,22 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
       );
     }
     if (r.key === 'ageRatio') {
-      const exp = expectedAges(survey.scored.length);
+      const exp = expectedAges(r.n);
       const obs = [
-        survey.scored.filter((c) => c.months !== null && c.months >= 6 && c.months < 18).length,
-        survey.scored.filter((c) => c.months !== null && c.months >= 18 && c.months < 30).length,
-        survey.scored.filter((c) => c.months !== null && c.months >= 30 && c.months < 42).length,
-        survey.scored.filter((c) => c.months !== null && c.months >= 42 && c.months < 54).length,
-        survey.scored.filter((c) => c.months !== null && c.months >= 54 && c.months < 60).length,
+        survey.scored.filter((c) => c.ageDays !== null && c.months !== null && c.months >= 6 && c.months < 18)
+          .length,
+        survey.scored.filter(
+          (c) => c.ageDays !== null && c.months !== null && c.months >= 18 && c.months < 30,
+        ).length,
+        survey.scored.filter(
+          (c) => c.ageDays !== null && c.months !== null && c.months >= 30 && c.months < 42,
+        ).length,
+        survey.scored.filter(
+          (c) => c.ageDays !== null && c.months !== null && c.months >= 42 && c.months < 54,
+        ).length,
+        survey.scored.filter(
+          (c) => c.ageDays !== null && c.months !== null && c.months >= 54 && c.months < 60,
+        ).length,
       ];
       const max = Math.max(1, ...obs, ...exp.map((e) => e.expected));
       return (
@@ -156,7 +168,7 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
       );
     }
     if (r.key === 'clumping') {
-      const map = casesPerCluster(survey.scored);
+      const map = casesPerCluster(survey.scored.filter((c) => !beyond(c.z.whz, 'whz', survey.limits.survey)));
       const entries = [...map.entries()].slice(0, 40);
       const max = Math.max(1, ...entries.map(([, v]) => v));
       return (
@@ -186,7 +198,7 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
   };
 
   const sdResult = survey.checks.results.find((r) => r.key === 'spread');
-  const whzMoments = survey.plain.spread.whz;
+  const whzMoments = moments(within(survey.scored, 'whz', survey.limits.survey));
   const showSd1 =
     sdResult?.value !== null && sdResult?.value !== undefined && sdResult.value >= 1.2 && whzMoments;
 
@@ -304,7 +316,12 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
               <div class="edge-right">
                 <strong>{t.checks.plain.completeness}</strong>
                 <div class="check-meta num">
-                  {survey.plain.missing.map((m) => `${m.field}: ${fmtNum(m.percent, lang, 1)}%`).join(' · ')}
+                  {survey.plain.missing
+                    .map(
+                      (m) =>
+                        `${t.mapping.fields[m.field === 'age' ? 'months' : m.field]}: ${fmtNum(m.percent, lang, 1)}%`,
+                    )
+                    .join(' · ')}
                 </div>
               </div>
             </div>
@@ -337,7 +354,8 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
                 <strong>{t.checks.plain.digits}</strong>
                 <div class="check-meta num">
                   kg: {survey.plain.digits.kg ? fmtNum(survey.plain.digits.kg.score, lang, 1) : '—'} · cm:{' '}
-                  {survey.plain.digits.cm ? fmtNum(survey.plain.digits.cm.score, lang, 1) : '—'} · PB:{' '}
+                  {survey.plain.digits.cm ? fmtNum(survey.plain.digits.cm.score, lang, 1) : '—'} ·{' '}
+                  {lang === 'fr' ? 'PB' : 'MUAC'}:{' '}
                   {survey.plain.digits.muac ? fmtNum(survey.plain.digits.muac.score, lang, 1) : '—'}
                 </div>
               </div>
@@ -360,7 +378,7 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
                   {survey.plain.impossible.whz !== null
                     ? `${fmtNum(survey.plain.impossible.whz, lang, 1)}%`
                     : '—'}{' '}
-                  · any:{' '}
+                  · {lang === 'fr' ? 'au moins un' : 'any'}:{' '}
                   {survey.plain.impossible.any !== null
                     ? `${fmtNum(survey.plain.impossible.any, lang, 1)}%`
                     : '—'}
@@ -390,7 +408,7 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
                     .map((k) => {
                       const m = survey.plain.spread[k];
                       return m
-                        ? `${k.toUpperCase()} skew ${fmtNum(m.skew, lang, 2)}, kurt ${fmtNum(m.excessKurtosis + 3, lang, 2)}`
+                        ? `${k.toUpperCase()} ${lang === 'fr' ? 'asymétrie' : 'skew'} ${fmtNum(m.skew, lang, 2)}, ${lang === 'fr' ? 'aplatissement' : 'kurtosis'} ${fmtNum(m.excessKurtosis + 3, lang, 2)}`
                         : `${k.toUpperCase()} —`;
                     })
                     .join(' · ')}

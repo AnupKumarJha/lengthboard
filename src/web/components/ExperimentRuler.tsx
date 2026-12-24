@@ -108,22 +108,22 @@ export function ExperimentRuler({
           style={{ display: 'block', width: '100%', height: 'auto' }}
           aria-hidden="true"
         >
-          {/* Reference marks above the ruler */}
-          <line x1={mark06} x2={mark06} y1={34} y2={42} stroke="var(--ink-2)" stroke-width={1.2} />
-          <text x={mark06} y={14} font-size={13} fill="var(--ink-2)" text-anchor="start">
-            {t.exp.marksBest}
-          </text>
+          <g class="ruler-references">
+            <line x1={mark06} x2={mark06} y1={34} y2={42} stroke="var(--ink-2)" stroke-width={1.2} />
+            <text x={mark06} y={14} font-size={13} fill="var(--ink-2)" text-anchor="start">
+              {t.exp.marksBest}
+            </text>
 
-          <line x1={mark59} x2={mark59} y1={34} y2={42} stroke="var(--ink-2)" stroke-width={1.2} />
-          <text x={mark59 + 4} y={32} font-size={13} fill="var(--ink-2)" text-anchor="start">
-            {t.exp.marksAvg}
-          </text>
+            <line x1={mark59} x2={mark59} y1={34} y2={42} stroke="var(--ink-2)" stroke-width={1.2} />
+            <text x={mark59 + 4} y={32} font-size={13} fill="var(--ink-2)" text-anchor="start">
+              {t.exp.marksAvg}
+            </text>
 
-          <line x1={mark298} x2={mark298} y1={34} y2={42} stroke="var(--ink-2)" stroke-width={1.2} />
-          <text x={mark298} y={32} font-size={13} fill="var(--ink-2)" text-anchor="end">
-            {t.exp.marksWorst}
-          </text>
-
+            <line x1={mark298} x2={mark298} y1={34} y2={42} stroke="var(--ink-2)" stroke-width={1.2} />
+            <text x={mark298} y={32} font-size={13} fill="var(--ink-2)" text-anchor="end">
+              {t.exp.marksWorst}
+            </text>
+          </g>
           {/* Ruler body */}
           <rect x={0} y={42} width={vw} height={42} fill="var(--paper)" stroke="var(--hair)" />
           {ticks}
@@ -142,6 +142,9 @@ export function ExperimentRuler({
         </svg>
       </div>
 
+      <div class="mobile-references">
+        {t.exp.marksBest} · {t.exp.marksAvg} · {t.exp.marksWorst}
+      </div>
       <div class="exp-rates">
         <div class="rate-figure">
           <strong>{sPct}%</strong>

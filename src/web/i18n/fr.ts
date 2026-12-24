@@ -55,17 +55,17 @@ export const fr: Dict = {
   exp: {
     label: 'Expérience',
     heading: "Expérience. Ce n'est plus votre enquête dès que vous déplacez ce curseur.",
-    invite: "Glissez le curseur pour ajouter de l'erreur de mesure.",
+    invite: 'Déplacez le curseur pour simuler des erreurs de mesure.',
     active:
-      "Expérience. Avec {e} cm d'erreur en plus sur chaque taille, {p} % paraîtraient émaciés. Aucun enfant n'a changé.",
+      'Expérience. Avec une erreur aléatoire de taille (écart-type de {e} cm), le taux d’émaciation simulé atteint {p} % selon les limites de l’enquête. Les mesures initiales restent intactes.',
     sliderLabel: 'Erreur de mesure ajoutée sur la taille en centimètres',
     sliderValue: "{e} centimètres d'erreur en plus. Émaciation {s} ou {f} pour cent.",
-    marksBest: '0,06 meilleure équipe',
-    marksAvg: '0,59 moyenne en formation',
-    marksWorst: '2,98 moins bonne (cm)',
+    marksBest: '0,06 cm équipe la plus précise',
+    marksAvg: '0,59 cm moyenne des équipes',
+    marksWorst: '2,98 cm équipe la moins précise',
     fade: "L'accumulation s'efface aussi. L'erreur aléatoire masque l'arrondi ; elle ne le corrige pas.",
     back: 'Revenir aux tailles notées',
-    needsBoth: 'Cette expérience nécessite les colonnes poids et taille.',
+    needsBoth: 'L’expérience nécessite au moins 30 dossiers poids-taille exploitables avec chaque règle.',
     rateSurvey: "émaciés, limites autour de la moyenne de l'enquête (règle SMART)",
     rateFixed: 'émaciés, limites fixes (règle OMS)',
   },
@@ -137,7 +137,7 @@ export const fr: Dict = {
       muacCm: 'Centimètres (cm)',
       scaleYears: 'Multiplier les années par 12 (poids-taille seulement)',
       scaleDays: 'Diviser les jours par 30,4375',
-      leaveOutDup: 'Écarter les {n} lignes répétées',
+      leaveOutDup: 'Écarter les {n} doublons possibles',
       keepDup: 'Garder toutes les lignes',
       confirmG17: "J'ai vérifié, les colonnes sont bonnes",
     },
@@ -164,7 +164,7 @@ export const fr: Dict = {
       G10: '« {sample} » : un peu plus de un, ou plus de mille ?',
       G11: '{count} lignes vides ignorées.',
       G12: 'Les lignes {a} et {b} ont les mêmes sexe, âge, poids et taille ({count} doublons possibles, conservés).',
-      G13: '{percent} % des lignes sont répétées. Un bloc a-t-il été collé deux fois ?',
+      G13: 'Pour {percent} % des lignes, le sexe, l’âge, le poids et la taille correspondent à une ligne précédente. Vérifiez les fiches avant toute suppression.',
       G14: '{count} lignes avaient une valeur hors limites simples ou un code manquant (99,9 cm est conservé).',
       G15: 'Aucune colonne grappe. Les intervalles supposent un tirage aléatoire simple et sont trop étroits pour des grappes.',
       G16: 'Le même numéro de grappe (par ex. « {sample} ») apparaît dans deux strates ; elles sont traitées séparément.',
@@ -184,7 +184,7 @@ export const fr: Dict = {
   },
   tonight: {
     title: 'Ce soir',
-    ill: "{n} enfants ont un périmètre brachial inférieur à 115 mm ou des œdèmes. Ils ont besoin de soins maintenant, quel que soit le résultat de l'enquête. Vérifiez que chacun a été référé.",
+    ill: 'Vérifiez sans délai les orientations pour {n} dossiers avec un PB inférieur à 115 mm ou des œdèmes bilatéraux prenant le godet. Vérifiez l’âge et suivez le protocole local. Le seuil de PB concerne les 6–59 mois. Ce contrôle ne pose pas de diagnostic et ne couvre pas tous les critères d’orientation.',
     illRows: 'Lignes : {rows}',
     until: "Jusqu'au {d} : {n} enfants",
     eveningLabel: 'Date du soir sur la règle',
@@ -201,7 +201,7 @@ export const fr: Dict = {
     childrenCount: '{n} enfants',
     meanNote:
       'Moyenne P/T {m} (les équipes visitent des endroits différents, des moyennes différentes sont normales).',
-    odds: 'Sur dix soirs sans vrai problème, environ cinq montrent un « peut-être le hasard » et très peu un « à regarder en premier ».',
+    odds: 'Dans les simulations avec six équipes sans erreur ajoutée, un signal peut relever du hasard dans 32 à 64 % des soirées. Un contrôle est prioritaire dans 3 à 4 % des soirées.',
     cannotSeeTitle: 'Ce que cette vue ne peut pas voir',
     cannotSee:
       "Des mesures imprécises sans arrondi sur 0 ou 5 échappent la plupart du temps aux contrôles du soir. C'est pourquoi la fiche de remesure à l'aveugle compte.",
@@ -221,8 +221,7 @@ export const fr: Dict = {
   },
   slip: {
     title: 'Fiche de ce soir',
-    subtitle:
-      "Deux lectures éloignées montrent que l'équipe a besoin d'entraînement, quelle que soit la bonne.",
+    subtitle: 'En cas d’écart, vérifiez le matériel, la technique de mesure et la saisie avec l’équipe.',
     teamHeading: 'Fiche équipe — Mesurez à nouveau ces enfants. Écrivez ce que vous lisez.',
     keyHeading: "Corrigé — Gardez cette feuille. Ne la montrez pas à l'équipe.",
     keyCaveat:
@@ -265,7 +264,7 @@ export const fr: Dict = {
     disputedBody:
       "Un groupe de travail de l'OMS et de l'UNICEF déconseille de juger une enquête par un score. Utilisez-le pour trouver des problèmes, pas pour accepter ou refuser une enquête.",
     totalLine:
-      '{total} points (sur {ran} contrôles sur 10) sur une échelle où {range} correspond à « {band} ».',
+      '{total} points pour {ran} contrôles effectués sur 10. La tranche {range} correspond à « {band} ».',
     tooFewTotal: "Moins de 100 enfants ({n}) : aucun score total ni classe n'est affiché.",
     pointsLabel: '{p} points',
     notRun: 'Non calculé',
@@ -357,7 +356,8 @@ export const fr: Dict = {
     showLinear: "Afficher l'ancien intervalle linéaire (peut passer sous zéro)",
     negativeNote: 'un taux ne peut pas être négatif',
     blind:
-      "Ici, aucun enfant ne peut compter comme sévèrement émacié. Les limites autour de la moyenne s'arrêtent à {low}, au-dessus de −3. Avec les limites fixes, il y en a {n} ({p} %).",
+      'La limite de l’enquête ({low}) écarte tous les scores poids-taille inférieurs à −3. Les œdèmes restent comptés. Cas sévères avec les limites fixes — {n} {p}',
+    noDf: ' (pas d’intervalle, degrés de liberté insuffisants)',
     noneCases: '0 sur {n}. Sans regroupement des cas, le vrai taux pourrait encore atteindre {p} %.',
     countsOnly: '{cases} sur {n} (moins de 30 enfants : effectifs seulement).',
     roughRange: 'Peu de grappes : considérez cet intervalle comme approximatif.',
@@ -365,9 +365,10 @@ export const fr: Dict = {
     deffLine:
       'Effet de grappe {deff} : les grappes donnent une précision proche de {eff} enfants indépendants.',
     tableLine: 'Table poids-taille',
-    tableSensitivity: 'Émaciation selon la table : {list}',
+    tableSensitivity:
+      'Émaciation par table (enquête / limites fixes, — si données absentes ou moins de 30 enfants) : {list}',
     tapeTitle:
-      'Ruban de périmètre brachial (mm) — seuils OMS/UNICEF 2009 (les protocoles nationaux diffèrent)',
+      'Ruban de périmètre brachial (mm) — seuils OMS/UNICEF de 6 à 59 mois (les protocoles nationaux diffèrent)',
     tapeRed: 'Rouge < 115 mm (sévère)',
     tapeYellow: 'Jaune 115–124 mm (modéré)',
     tapeGreen: 'Vert 125 mm ou plus',

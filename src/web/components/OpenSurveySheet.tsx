@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   ALL_FIELDS,
   applyRepair,
+  detectSexCodes,
   type Field,
   type GuardHit,
   guessMapping,
@@ -89,6 +90,14 @@ export function guardText(g: GuardHit, lang: Lang): string {
     const v = g.facts[k];
     if (typeof v === 'number') formattedFacts[k] = fmtNum(v, lang, Number.isInteger(v) ? 0 : 1);
   }
+  if (g.id === 'G05a' && Number(g.facts.codes) > 2)
+    return lang === 'fr'
+      ? 'Plus de deux codes pour le sexe. Vérifiez la colonne et corrigez les codes dans le fichier.'
+      : 'More than two sex codes. Check the column and correct the codes in the file.';
+  if (g.id === 'G05a' && g.facts.codes === 1)
+    return lang === 'fr'
+      ? `Que signifie le code « ${g.facts.a} » ?`
+      : `What does the code “${g.facts.a}” mean?`;
   if (g.facts.reason === 'no-eligible')
     return lang === 'fr'
       ? 'Aucun enfant admissible. Vérifiez les âges et les colonnes.'
@@ -111,6 +120,10 @@ export function guardText(g: GuardHit, lang: Lang): string {
         : 'Dates and ages differ by more than a month in {count} rows.',
       formattedFacts,
     );
+  if (g.facts.reason === 'incomplete-design')
+    return lang === 'fr'
+      ? 'Identifiant de grappe ou de strate manquant. Vérifiez les lignes indiquées.'
+      : 'Missing cluster or stratum. Check the listed rows.';
   if (g.id === 'G02') {
     if (g.facts.kind === 'metres') return fmt(m.G02metres, formattedFacts);
     if (g.facts.kind === 'millimetres') return fmt(m.G02mm, formattedFacts);
@@ -225,7 +238,12 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
       coarseAges: false,
       confirmed: [],
       leaveOutRows: [],
-      sexCodes: nextCols.sex === mapping.columns.sex ? mapping.sexCodes : {},
+      sexCodes:
+        nextCols.sex === mapping.columns.sex
+          ? mapping.sexCodes
+          : activeSheet
+            ? detectSexCodes(activeSheet, mapping.dataStartRow, nextCols.sex)
+            : {},
       dateOrder: null,
     });
     setRepairsLog([]);
@@ -435,6 +453,24 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
                       </div>
                     )}
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBlockStart: '8px' }}>
+                      {g.id === 'G01' && mapping.headerRow < 0 && (
+                        <button
+                          type="button"
+                          class="btn btn-small"
+                          onClick={() =>
+                            setMapping({
+                              ...mapping,
+                              headerRow: 0,
+                              dataStartRow: 1,
+                              sexCodes: detectSexCodes(activeSheet, 1, mapping.columns.sex),
+                            })
+                          }
+                        >
+                          {lang === 'fr'
+                            ? 'La première ligne contient les noms des colonnes'
+                            : 'Use the first row as column names'}
+                        </button>
+                      )}
                       {g.id === 'G02' && g.repair?.kind === 'scale' && (
                         <button
                           type="button"
@@ -507,6 +543,15 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
                             {fmt(t.mapping.repairs.boyIs, { code })}
                           </button>
                         ))}
+                      {g.id === 'G05a' && g.facts.codes === 1 && (
+                        <button
+                          type="button"
+                          class="btn btn-small"
+                          onClick={() => doRepair(g, '', t.mapping.girl)}
+                        >
+                          {t.mapping.girl}
+                        </button>
+                      )}
                       {g.id === 'G05b' && (
                         <>
                           <button
