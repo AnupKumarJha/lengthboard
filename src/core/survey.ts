@@ -94,7 +94,7 @@ export function estimate(rows: readonly Obs[]): Estimate | null {
     rate,
     se,
     df,
-    deff: certain || n < 2 ? null : variance / ((rate * (1 - rate)) / (n - 1)),
+    deff: certain || n < 2 || df < 1 ? null : variance / ((rate * (1 - rate)) / (n - 1)),
     interval: null,
     linear: null,
     upperIfNone: cases === 0 ? 1 - 0.025 ** (1 / n) : null,

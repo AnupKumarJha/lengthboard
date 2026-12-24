@@ -212,7 +212,7 @@ export function ReportSection({
               {fmt(t.rates.blind, {
                 low: fmtNum(survey.limits.survey.low.whz, lang, 2),
                 n: sFixed.cases,
-                p: sFixed.n >= 30 ? summary(sFixed) : '',
+                p: sFixed.n >= 30 ? ` (${summary(sFixed)})` : '',
               })}
             </strong>
           </p>

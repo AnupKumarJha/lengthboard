@@ -5,6 +5,8 @@ export const en = {
   switchLangLabel: 'FR — Passer en français',
   brand: 'Lengthboard',
   tagline: 'Check a child nutrition survey while the children can still be measured again.',
+  intro:
+    'For child nutrition survey managers: check measurement quality, teams and rates offline. Nothing leaves your device.',
   openSurvey: 'Open a survey',
   close: 'Close',
   nav: {
@@ -189,6 +191,7 @@ export const en = {
     teamUnit: 'Team {u}',
     clusterUnit: 'Cluster {u}',
     noTeamHint: 'This file has no team column, so these are clusters.',
+    noUnitHint: 'This file has no team or cluster column, so Tonight cannot compare units.',
     loadTeamExample: 'Open a survey with teams (District G)',
     first: 'Look here first',
     maybe: 'Could be chance',
@@ -263,6 +266,12 @@ export const en = {
     tooFewTotal: 'Fewer than 100 children ({n}): no total score and no band are shown.',
     pointsLabel: '{p} points',
     notRun: 'Not run',
+    notRunReasons: {
+      'no-column': 'no column',
+      'too-few': 'too few values',
+      'no-clusters': 'fewer than 2 clusters',
+      'no-cases': 'no wasted cases',
+    },
     usualCause: 'Usual cause',
     checkNext: 'Check next',
     sdOver12: 'Calculated wasting with spread 1.0 (not counted): {p}%',
@@ -351,7 +360,7 @@ export const en = {
     showLinear: 'Show the older linear range (can go below zero)',
     negativeNote: 'a rate cannot be negative',
     blind:
-      'The survey limit ({low}) excludes all weight-for-height scores below −3. Oedema still counts. Severe cases with fixed limits — {n} {p}',
+      'The survey limit ({low}) excludes all weight-for-height scores below −3. Oedema still counts. With fixed limits: {n}{p}.',
     noDf: ' (no interval, insufficient degrees of freedom)',
     noneCases: '0 of {n}. If cases do not cluster, the true rate could still be up to {p}%.',
     countsOnly: '{cases} of {n} (under 30 children: counts only).',

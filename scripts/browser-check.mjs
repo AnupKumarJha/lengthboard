@@ -19,6 +19,14 @@ try {
     await page.waitForSelector('#rates');
     if (width === 360) await page.getByText('FR', { exact: true }).press('Enter');
     if (width === 1280) {
+      await page.locator('.folded-board button').nth(0).focus();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      assert.match(
+        await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''),
+        /^2:/,
+      );
+      assert.match(await page.locator('.digit-detail').innerText(), /\.2\b/);
       await page.locator('a[href="#tonight"]').press('Enter');
       await page.waitForFunction(() => location.hash === '#tonight');
       const title = await page.locator('#tonight h2').boundingBox();
@@ -48,7 +56,17 @@ try {
     await page.locator('.sheet-foot button').press('Enter');
     await page.waitForSelector('#tonight [role=alert]');
     assert(!(await page.locator('#report article').innerText()).includes('%'));
+    assert(
+      await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('lengthboard.map.'))),
+    );
     await open();
+    await page
+      .locator('dialog button')
+      .filter({ hasText: /Forget|oublier/i })
+      .press('Enter');
+    assert(
+      await page.evaluate(() => !Object.keys(localStorage).some((k) => k.startsWith('lengthboard.map.'))),
+    );
     await page.locator('dialog button').filter({ hasText: /1.191/ }).press('Enter');
     const range = page.locator('#tonight input[type=range]');
     await range.waitFor();

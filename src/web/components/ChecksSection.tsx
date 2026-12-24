@@ -64,7 +64,7 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
   const toggle = (k: string) => setOpenKeys((prev) => ({ ...prev, [k]: !prev[k] }));
 
   const formatValue = (r: CheckResult): string => {
-    if (r.notRun) return t.checks.notRun;
+    if (r.notRun) return `${t.checks.notRun} (${t.checks.notRunReasons[r.notRun]})`;
     if (r.key === 'flagged' && r.value !== null) return `${fmtNum(r.value, lang, 1)}%`;
     if ((r.key === 'sexRatio' || r.key === 'ageRatio') && r.counts) {
       return `${r.counts[0]} : ${r.counts[1]} (p ${r.p !== null ? fmtNum(r.p, lang, 3) : '—'})`;
@@ -84,6 +84,7 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
   };
 
   const renderCheckVisual = (r: CheckResult) => {
+    if (r.notRun) return null;
     if (r.key === 'digitsWeight' || r.key === 'digitsHeight' || r.key === 'digitsMuac') {
       const vals = survey.scored.map((c) =>
         r.key === 'digitsWeight' ? c.kg : r.key === 'digitsHeight' ? c.cm : c.muacMm,

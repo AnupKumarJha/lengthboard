@@ -93,6 +93,7 @@ export function TonightSection({
 }: TonightSectionProps) {
   const t = dicts[lang];
   const hasTeams = survey.teams.length > 0;
+  const hasClusters = survey.clusters.length > 0;
   const [by, setBy] = useState<'team' | 'cluster'>(hasTeams ? 'team' : 'cluster');
   const [dayIdx, setDayIdx] = useState<number>(Math.max(0, survey.dates.length - 1));
   const [slipOpen, setSlipOpen] = useState(false);
@@ -305,13 +306,18 @@ export function TonightSection({
           >
             {t.tonight.teams}
           </button>
-          <button type="button" aria-pressed={activeBy === 'cluster'} onClick={() => setBy('cluster')}>
+          <button
+            type="button"
+            disabled={!hasClusters}
+            aria-pressed={hasClusters && activeBy === 'cluster'}
+            onClick={() => setBy('cluster')}
+          >
             {t.tonight.clusters}
           </button>
         </fieldset>
         {!hasTeams && (
           <span style={{ fontSize: '15px', color: 'var(--ink-2)' }}>
-            {t.tonight.noTeamHint}{' '}
+            {hasClusters ? t.tonight.noTeamHint : t.tonight.noUnitHint}{' '}
             <button type="button" class="btn btn-ghost btn-small" onClick={onLoadDistrictG}>
               {t.tonight.loadTeamExample}
             </button>

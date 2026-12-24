@@ -27,6 +27,7 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
   const t = dicts[lang];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [folded, setFolded] = useState(true);
   const [progress, setProgress] = useState(1);
   const [selected, setSelected] = useState<number | null>(null);
@@ -264,16 +265,31 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
                 >
                   {d}
                 </text>
-                {progress > 0.99 && (
-                  <text x={countX} y={y + 5} font-size={15} font-weight={600} fill="var(--ink-2)" class="num">
+                {progress > 0.85 && (
+                  <text
+                    x={countX}
+                    y={y + 5}
+                    font-size={15}
+                    font-weight={600}
+                    fill="var(--ink-2)"
+                    opacity={Math.min(1, (progress - 0.85) / 0.15)}
+                    class="num"
+                  >
                     {fmtInt(count, lang)}
                   </text>
                 )}
               </g>
             );
           })}
-          {data.n >= 10 && progress > 0.99 && (
-            <text x={bandMidX} y={boardH + 17} text-anchor="middle" font-size={14} fill="var(--ink-2)">
+          {data.n >= 10 && progress > 0.85 && (
+            <text
+              x={bandMidX}
+              y={boardH + 17}
+              text-anchor="middle"
+              font-size={14}
+              fill="var(--ink-2)"
+              opacity={Math.min(1, (progress - 0.85) / 0.15)}
+            >
               {fmt(t.ruler.band, { a: fmtInt(data.band.low, lang), b: fmtInt(data.band.high, lang) })}
             </text>
           )}
@@ -281,17 +297,23 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
         {data.counts.map((count, d) => (
           <button
             key={`btn-${d}`}
+            ref={(el) => {
+              btnRefs.current[d] = el;
+            }}
             type="button"
             aria-pressed={selected === d}
             aria-label={`${d}: ${fmtInt(count, lang)}`}
             onClick={() => setSelected(selected === d ? null : d)}
             onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') {
+              let next: number | null = null;
+              if (e.key === 'ArrowDown') next = (d + 1) % 10;
+              else if (e.key === 'ArrowUp') next = (d + 9) % 10;
+              else if (e.key === 'Home') next = 0;
+              else if (e.key === 'End') next = 9;
+              if (next !== null) {
                 e.preventDefault();
-                setSelected((d + 1) % 10);
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setSelected((d + 9) % 10);
+                setSelected(next);
+                btnRefs.current[next]?.focus();
               }
             }}
             style={{

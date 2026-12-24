@@ -305,6 +305,14 @@ label.check-opt input[type="checkbox"] {
   padding-block: 2px 6px;
 }
 
+.intro-line {
+  color: var(--ink-2);
+  margin: 0 0 6px;
+  max-width: 64ch;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
 .headline-block h1 {
   font-family: var(--font-ruler);
   font-weight: 600;

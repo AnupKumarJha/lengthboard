@@ -7,6 +7,8 @@ export const fr: Dict = {
   switchLangLabel: 'EN — Switch to English',
   brand: 'Lengthboard',
   tagline: 'Vérifiez une enquête nutritionnelle tant que les enfants peuvent encore être remesurés.',
+  intro:
+    "Pour les responsables d'enquêtes nutritionnelles : vérifiez la qualité des mesures, les équipes et les taux hors ligne. Rien ne quitte votre appareil.",
   openSurvey: 'Ouvrir une enquête',
   close: 'Fermer',
   nav: {
@@ -193,6 +195,8 @@ export const fr: Dict = {
     teamUnit: 'Équipe {u}',
     clusterUnit: 'Grappe {u}',
     noTeamHint: "Ce fichier n'a pas de colonne équipe : ce sont les grappes qui sont affichées.",
+    noUnitHint:
+      "Ce fichier n'a ni colonne équipe ni colonne grappe : la vue Ce soir ne peut pas comparer d'unités.",
     loadTeamExample: 'Ouvrir une enquête avec équipes (District G)',
     first: 'À regarder en premier',
     maybe: 'Peut-être le hasard',
@@ -268,6 +272,12 @@ export const fr: Dict = {
     tooFewTotal: "Moins de 100 enfants ({n}) : aucun score total ni classe n'est affiché.",
     pointsLabel: '{p} points',
     notRun: 'Non calculé',
+    notRunReasons: {
+      'no-column': 'colonne absente',
+      'too-few': 'trop peu de valeurs',
+      'no-clusters': 'moins de 2 grappes',
+      'no-cases': 'aucun cas',
+    },
     usualCause: 'Cause habituelle',
     checkNext: 'À vérifier ensuite',
     sdOver12: 'Émaciation calculée avec dispersion 1,0 (non comptée) : {p} %',
@@ -356,7 +366,7 @@ export const fr: Dict = {
     showLinear: "Afficher l'ancien intervalle linéaire (peut passer sous zéro)",
     negativeNote: 'un taux ne peut pas être négatif',
     blind:
-      'La limite de l’enquête ({low}) écarte tous les scores poids-taille inférieurs à −3. Les œdèmes restent comptés. Cas sévères avec les limites fixes — {n} {p}',
+      'La limite de l’enquête ({low}) écarte tous les scores poids-taille inférieurs à −3. Les œdèmes restent comptés. Avec les limites fixes : {n}{p}.',
     noDf: ' (pas d’intervalle, degrés de liberté insuffisants)',
     noneCases: '0 sur {n}. Sans regroupement des cas, le vrai taux pourrait encore atteindre {p} %.',
     countsOnly: '{cases} sur {n} (moins de 30 enfants : effectifs seulement).',

@@ -235,6 +235,7 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
   const fixedSam = findRate(survey.rates, 'wasting', 'severe', 'fixed');
   const wastingSurvey = findRate(survey.rates, 'wasting', 'all', 'survey');
   const stuntingSurvey = findRate(survey.rates, 'stunting', 'all', 'survey');
+  const hasWhz = findRate(survey.rates, 'wasting', 'all', 'fixed') !== null;
   const hasClusters = survey.scored.some((c) => c.cluster !== null);
   const hasPosition = survey.scored.some((c) => c.position !== null);
   const muacValues = survey.scored
@@ -293,11 +294,12 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
   ];
 
   const severityLabelFor = (indicator: 'wasting' | 'stunting', est: Estimate | null) => {
-    if (!est || est.n < 30) return null;
-    const lo = est.interval
-      ? severityClass(indicator, est.interval[0] * 100)
-      : severityClass(indicator, est.rate * 100);
-    const hi = est.interval ? severityClass(indicator, est.interval[1] * 100) : lo;
+    if (!est || est.n < 30 || est.df < 1) return null;
+    if (!est.interval && est.upperIfNone === null) return null;
+    const lo = est.interval ? severityClass(indicator, est.interval[0] * 100) : severityClass(indicator, 0);
+    const hi = est.interval
+      ? severityClass(indicator, est.interval[1] * 100)
+      : severityClass(indicator, (est.upperIfNone ?? est.rate) * 100);
     const label =
       lo === hi ? t.rates.severityNames[lo] : `${t.rates.severityNames[lo]} – ${t.rates.severityNames[hi]}`;
     return fmt(t.rates.severitySource, { level: label });
@@ -339,7 +341,12 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
             {fmt(t.rates.blind, {
               low: fmtNum(survey.limits.survey.low.whz, lang, 2),
               n: fixedSam.cases,
-              p: fixedSam.n >= 30 ? `${fmtNum(fixedSam.rate * 100, lang, 1)}%` : '',
+              p:
+                fixedSam.n >= 30
+                  ? lang === 'fr'
+                    ? ` (${fmtNum(fixedSam.rate * 100, lang, 1)} %)`
+                    : ` (${fmtNum(fixedSam.rate * 100, lang, 1)}%)`
+                  : '',
             })}
           </strong>
         </div>
@@ -367,26 +374,28 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
           <span>{t.rates.showLinear}</span>
         </label>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <label for="table-rule-sel" style={{ fontSize: '15px', color: 'var(--ink-2)' }}>
-            {t.rates.tableLine}:
-          </label>
-          <select
-            id="table-rule-sel"
-            value={String(tableRule)}
-            onChange={(e) => {
-              const v = (e.currentTarget as HTMLSelectElement).value;
-              onTableRuleChange(v === '87' ? 87 : v === '85' ? 85 : v === 'recorded' ? 'recorded' : 'age');
-            }}
-          >
-            <option value="age">{lang === 'fr' ? "Selon l'âge (OMS)" : 'By age (WHO rule)'}</option>
-            {hasPosition && (
-              <option value="recorded">{lang === 'fr' ? 'Position notée' : 'Recorded position'}</option>
-            )}
-            <option value="87">87 cm (ENA)</option>
-            <option value="85">85 cm</option>
-          </select>
-        </div>
+        {hasWhz && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <label for="table-rule-sel" style={{ fontSize: '15px', color: 'var(--ink-2)' }}>
+              {t.rates.tableLine}:
+            </label>
+            <select
+              id="table-rule-sel"
+              value={String(tableRule)}
+              onChange={(e) => {
+                const v = (e.currentTarget as HTMLSelectElement).value;
+                onTableRuleChange(v === '87' ? 87 : v === '85' ? 85 : v === 'recorded' ? 'recorded' : 'age');
+              }}
+            >
+              <option value="age">{lang === 'fr' ? "Selon l'âge (OMS)" : 'By age (WHO rule)'}</option>
+              {hasPosition && (
+                <option value="recorded">{lang === 'fr' ? 'Position notée' : 'Recorded position'}</option>
+              )}
+              <option value="87">87 cm (ENA)</option>
+              <option value="85">85 cm</option>
+            </select>
+          </div>
+        )}
       </div>
 
       {groups.map((grp) => {
@@ -411,13 +420,15 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
                       {sev.label}
                     </div>
                     <div class="edge-right">
-                      <CaliperBar
-                        estSurvey={estS}
-                        estFixed={estF}
-                        maxPct={grp.maxPct}
-                        showLinear={showLinear}
-                        lang={lang}
-                      />
+                      {((estS && estS.n >= 30) || (estF && estF.n >= 30)) && (
+                        <CaliperBar
+                          estSurvey={estS}
+                          estFixed={estF}
+                          maxPct={grp.maxPct}
+                          showLinear={showLinear}
+                          lang={lang}
+                        />
+                      )}
                       <div class="rate-row-text">
                         <strong>{fS.main}</strong>
                         {!grp.armOnly && <span class="rate-row-sub"> — {t.rates.surveyRule}</span>}
@@ -427,7 +438,8 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
                       {!grp.armOnly && estF && (
                         <div class="rate-row-sub num">
                           {fF.main} — {t.rates.fixedRule}
-                          {fF.rough && t.rates.roughRange} {fF.negative ? ` (${t.rates.negativeNote})` : ''}
+                          {fF.rough && ` · ${t.rates.roughRange}`}
+                          {fF.negative ? ` (${t.rates.negativeNote})` : ''}
                         </div>
                       )}
                     </div>
@@ -451,18 +463,24 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
 
       {muacValues.length > 0 && <MuacTape values={muacValues} lang={lang} />}
 
-      <p style={{ fontSize: '14px', color: 'var(--ink-2)', marginBlock: '12px 4px' }}>
-        {fmt(t.rates.tableSensitivity, { list: sensList })}
-      </p>
-
-      {wastingSurvey && wastingSurvey.n >= 30 && wastingSurvey.deff !== null && hasClusters && (
-        <p style={{ fontSize: '14px', color: 'var(--ink-2)', marginBlock: '4px' }}>
-          {fmt(t.rates.deffLine, {
-            deff: fmtNum(wastingSurvey.deff, lang, 2),
-            eff: fmtInt(Math.round(wastingSurvey.n / Math.max(0.1, wastingSurvey.deff)), lang),
-          })}
+      {hasWhz && (
+        <p style={{ fontSize: '14px', color: 'var(--ink-2)', marginBlock: '12px 4px' }}>
+          {fmt(t.rates.tableSensitivity, { list: sensList })}
         </p>
       )}
+
+      {wastingSurvey &&
+        wastingSurvey.n >= 30 &&
+        wastingSurvey.deff !== null &&
+        wastingSurvey.deff > 0 &&
+        hasClusters && (
+          <p style={{ fontSize: '14px', color: 'var(--ink-2)', marginBlock: '4px' }}>
+            {fmt(t.rates.deffLine, {
+              deff: fmtNum(wastingSurvey.deff, lang, 2),
+              eff: fmtInt(Math.round(wastingSurvey.n / Math.max(0.1, wastingSurvey.deff)), lang),
+            })}
+          </p>
+        )}
     </section>
   );
 }

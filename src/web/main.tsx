@@ -303,6 +303,7 @@ function App() {
           </div>
           <section id="ruler" style={{ scrollMarginTop: '56px' }}>
             <div class="headline-block">
+              <p class="intro-line">{t.intro}</p>
               <h1>{headline}</h1>
               <p class="sub-line">
                 {loaded.isKabulDefault

@@ -71,7 +71,7 @@ Utilisation :
   lengthboard slip FICHIER     fiche de remesure à l'aveugle [--day DATE | --clusters 7,8] [--key SORTIE.csv]
   lengthboard map FICHIER      affiche la correspondance devinée des colonnes en JSON
   lengthboard zscore           un enfant --sex boy|girl --months M --cm H --kg W [--position lying|standing] [--muac MM] [--oedema]
-  lengthboard samplesize       --rate R --margin M [--deff D] [--clusters C] [--household H --under5 U --nonresponse N] [--population N (children, or total people if --under5 is set)]
+  lengthboard samplesize       --rate R --margin M [--deff D] [--clusters C] [--household H --under5 U --nonresponse N] [--population N (enfants, ou population totale si --under5 est indiqué)]
   lengthboard batch DOSSIER    une ligne CSV par fichier d'enquête dans DOSSIER
 
 Codes de sortie : 0 terminé · 1 fichier illisible · 2 bloqué (colonnes ou unités douteuses) · 64 erreur d'utilisation.

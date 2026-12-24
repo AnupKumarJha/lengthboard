@@ -135,4 +135,20 @@ describe('rate interpretation', () => {
     expect(s.clusters).toHaveLength(2);
     expect(open('cluster,sex,age,weight,height\n1,1,24,11,86\n,2,25,12,83').blocked).toBe(true);
   });
+  it('refuses to invent a design effect or interval for a single-cluster survey', () => {
+    const rows = ['cluster,sex,age,weight,height'];
+    for (let i = 0; i < 40; i++) {
+      const kg = i < 4 ? 7.6 + i * 0.1 : 10.2 + i * 0.13;
+      const cm = 76.0 + i * 0.7;
+      rows.push(`1,${i % 2 === 0 ? 1 : 2},${14 + i},${kg.toFixed(1)},${cm.toFixed(1)}`);
+    }
+    const s = analyse(open(rows.join('\n')));
+    const est = findRate(s.rates, 'wasting', 'all', 'survey');
+    expect(est).not.toBeNull();
+    expect(est?.df).toBe(0);
+    expect(est?.interval).toBeNull();
+    expect(est?.linear).toBeNull();
+    expect(est?.deff).toBeNull();
+    expect(s.checks.results.find((c) => c.key === 'clumping')?.notRun).toBe('no-clusters');
+  });
 });

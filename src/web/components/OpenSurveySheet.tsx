@@ -273,7 +273,7 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
       age: c.months !== null ? fmt(t.mapping.months, { m: fmtNum(c.months, lang, 1) }) : t.mapping.unknownAge,
       kg: c.kg !== null ? `${fmtNum(c.kg, lang, 1)} kg` : '—',
       cm: c.cm !== null ? `${fmtNum(c.cm, lang, 1)} cm` : '—',
-      muac: c.muacMm !== null ? `, PB ${Math.round(c.muacMm)} mm` : '',
+      muac: c.muacMm !== null ? `, ${lang === 'fr' ? 'PB' : 'arm'} ${Math.round(c.muacMm)} mm` : '',
     });
   }, [opened, t, lang]);
 
