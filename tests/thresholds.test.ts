@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Both sides of every edge. A cut-off that moves by one step has to break a line here. */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   analyse,
@@ -347,5 +348,25 @@ describe('Tonight edges', () => {
       rounded: { of: 'height', count: 19, n: 19 },
     });
     expect(team(20)?.tooFew).toBe(false);
+  });
+  it('marks "look here first" only below 5% after the adjustment, and "could be chance" only below 5% before it', () => {
+    const { scored } = analyse(
+      open(
+        readFileSync('data/examples/kabul.csv', 'utf8').trim().split(/\r?\n/).slice(1),
+        'psu,age,sex,weight,height,muac,oedema,haz,waz,whz,flag',
+      ),
+    );
+    const all = tonight(scored, 'cluster').flatMap((u) => u.findings);
+    for (const f of all) {
+      if (f.level === 'first') expect(f.adjusted).toBeLessThan(0.05);
+      if (f.level === 'maybe') {
+        expect(f.p).toBeLessThan(0.05);
+        expect(f.adjusted).toBeGreaterThanOrEqual(0.05);
+      }
+    }
+    // The file holds findings between the two lines, so neither may drift without a mark changing its name.
+    expect(all.some((f) => f.level === 'first')).toBe(true);
+    expect(all.some((f) => f.level === 'maybe' && f.adjusted < 0.5)).toBe(true);
+    expect(all.some((f) => f.level === 'quiet' && f.p >= 0.05 && f.p < 0.1)).toBe(true);
   });
 });

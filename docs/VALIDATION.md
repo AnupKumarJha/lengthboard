@@ -57,7 +57,9 @@ The manager's key uses a [heuristic](../src/core/slip.ts) to suggest which measu
 
 ## 5. Mutation spot-check
 
-Seven independent mutations were run against the compiled library (`scripts/proof.mjs`):
+Two lists of one-line changes were made to a scratch copy, one at a time, to see whether a check breaks. This says the listed lines are guarded. It is not a mutation score for the whole code.
+
+**Against the proof list** (`scripts/proof.mjs`), seven changes, all caught:
 
 - Age ratio expected share `0.85` (`YOUNGER_TO_OLDER` -> `0.90`) -> fails `d15`, `d16`, `d18`
 - Length/height day cut-off `731` (`TWO_YEARS` -> `730`) -> fails `z10`, `z12`
@@ -67,9 +69,20 @@ Seven independent mutations were run against the compiled library (`scripts/proo
 - Changing the fallback for missing age and position from 87 cm to 85 cm breaks z29. The explicit 87 cm comparison in c02 also requires exactly 822 matches to count as the documented difference.
 - Moving the lower survey limit down by one z unit breaks l04, l05 and l06.
 
+**Against the test suite** (`npm test`), 26 changes. In an earlier round ten such changes passed unnoticed: the 115 mm cut-off, the 7.5% and p 0.01 point limits, the 15-point band, the stunting limit of 30%, the zero-case bound, the 10,000-child limit, the swapped-sex threshold, the range for centimetre arm readings, and `tonight --until` running backwards. `tests/thresholds.test.ts` now holds both sides of every such edge, and `tests/reader.test.ts` the files behind each reader fault. All 26 are now caught:
+
+| Where | Changed line |
+| --- | --- |
+| Rates | `z < -2` to `<= -2`; MUAC `< 115` to `<= 115` in the rate and in the referral list; stunting limit 30 to 40; cluster factor `k / (k - 1)` removed; zero-case bound 0.025 to 0.05 |
+| Points | flagged 7.5% to 10%; band 15 to 16; clumping 0.01 to 0.02 |
+| Tonight | adjusted p 0.05 to 0.5; plain p 0.05 to 0.1; fewest children 20 to 5; "rounds to 0 or 5" always true |
+| Guards | swapped sexes 0.5 to 5; duplicates 5% to 50%; impossible scores 20% to 25%; lost cells 5% to 10% and three to one; cm range of arm readings 8 to 12 and mixed-unit range 35 to 14; grams from 500 to 9,000; highest weight 60 to 120 kg |
+| Scores and planner | nine-month condition to six; small population 10,000 to 1,000 |
+| Command line | `--until` reversed; `zscore` referral at 115 to 110 mm |
+
 ## 6. Browser regression test
 
-After building, serve `dist` on localhost with clean URLs. Run `node scripts/browser-check.mjs http://127.0.0.1:PORT/` with Chrome and `playwright-core` available, replacing PORT with the local port. An optional second argument supplies the module path. The script reloads offline, checks keyboard focus, repairs mixed units, checks print visibility and runs the browser proof list in English and French.
+After building, serve `dist` on localhost with clean URLs. Run `node scripts/browser-check.mjs http://127.0.0.1:PORT/` with Chrome and `playwright-core` available, replacing PORT with the local port. An optional second argument supplies the module path. The script reloads offline, checks keyboard focus, repairs mixed units, types a decimal comma into the planner, checks that a user's file keeps its tab, that the typed title and every count of the digit ruler stay on the printed page, and runs the browser proof list in English and French.
 
 ## 7. Where the evidence is thin
 
@@ -78,5 +91,6 @@ After building, serve `dist` on localhost with clean URLs. Run `node scripts/bro
 - The 33-cluster count behind checks `l17`–`l18` is inferred (it is the value consistent with all six printed dispersion/p-value pairs on p. 23 of the SMART guide).
 - The WHO/UNICEF 2019 anthropometric data-quality report itself could not be downloaded during development; the seven-item view without points is implemented from its summary annex in the WHO Anthro Survey Analyser quick guide (pp. 63–64).
 - The swapped-sex guard threshold (`e > 0.5`, `n >= 150`) has no independent accuracy estimate. Confirm the coding with the questionnaire.
+- The limits that turn a typing slip into a missing value, and the 5% of a column above which the analysis stops, are our choice.
 - The `Tonight` Holm-adjusted rule is our own design; its operating characteristics come from simulation rather than field use.
 - No nutrition epidemiologist has reviewed this work yet.

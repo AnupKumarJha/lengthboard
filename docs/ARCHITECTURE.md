@@ -5,7 +5,7 @@ Lengthboard is a static web application, a zero-runtime-server JavaScript librar
 ## Design principles
 
 1. **Pure core (`src/core/`):** No DOM, no network calls, no system clock, and no hidden randomness. Randomness enters explicitly as an integer seed (`mulberry32`), and dates enter as `YYYY-MM-DD` strings. Any other JavaScript or TypeScript project can import `src/core/` directly.
-2. **Single gate to results (`analyse()`):** Every file passes through `readFile()` -> `guessMapping()` -> `openSheet()` -> `analyse()`. If any stop-level guard (G01–G18) fires, `opened.blocked` is `true` and `analyse()` throws `BlockedError`. Neither the site nor the CLI can display partial prevalence numbers while a column or unit doubt remains unresolved.
+2. **Single gate to results (`analyse()`):** Every file passes through `readFile()` -> `guessMapping()` -> `openSheet()` -> `analyse()`. If any stop-level guard (G01–G20) fires, `opened.blocked` is `true` and `analyse()` throws `BlockedError`. Neither the site nor the CLI can display partial prevalence numbers while a column or unit doubt remains unresolved.
 3. **One proof list everywhere (`src/proof/checks.ts`):** The exact same 114 checks run in Vitest (`npm test`), on the command line (`npm run proof`), and in a visitor's browser (`/proof`).
 4. **Offline and private by construction:** All WHO LMS tables, fonts (`@fontsource/barlow`, `@fontsource/barlow-semi-condensed`), and example datasets ship inside the static build. `scripts/service-worker.mjs` hashes and caches every built asset into `dist/sw.js` so the site works without a network connection after the first visit. No user row is ever sent over the network or stored in `localStorage`.
 
@@ -35,7 +35,9 @@ src/
       csv.ts             UTF-8 / Windows-1252 / UTF-16 decoder, RFC 4180 parser, delimiter detector
       xlsx.ts            Minimal ECMA-376 reader on fflate (shared strings, inline strings, 1900/1904 dates, merged cells)
       file.ts            Magic-byte dispatcher (refuses .xls/locked OLE2 and PDFs)
-      mapping.ts         Header detection, multilingual aliases, non-ASCII digits, guards G01-G18, applyRepair, openSheet
+      mapping.ts         Header detection, multilingual aliases, non-ASCII digits, guards G01-G20, applyRepair, openSheet
+      cells.ts           Plain limits, and the words for every row left out and every cell counted as missing
+      dates.ts, words.ts Dates as people type them; text and digits from any keyboard
     report.ts            analyse(), BlockedError, table-rule sensitivity, safe CSV exports
     index.ts             Public library entry point
   data/                  Packed TS string modules for Kabul, Two districts, and check CSVs
@@ -43,10 +45,11 @@ src/
     harness.ts           Check runner, summary, structural linter
     invented.ts          Deterministic inputs shared with research/oracle/
     checks.ts            114 ground-truth checks + recorded whole-set summary import
+  i18n/                  Strict typed English and French dictionaries, one sentence per guard, number and date formats
   cli/
     main.ts              Node CLI (check, tonight, slip, map, zscore, samplesize, batch)
+    notes.ts             What the CLI says around the numbers: doubts, rows left out, next steps
   web/
-    i18n/                Strict typed English and French dictionaries (logical CSS + RTL-ready)
     components/          Measuring-board ruler, folded ruler, sliding foot-piece, checks, rates, slip, print preview
     pages/               Main tool (/), Planner (/planner), Method (/method), Proof (/proof), 404
 ```
