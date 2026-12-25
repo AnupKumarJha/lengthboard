@@ -16,7 +16,7 @@ import {
   suspect,
   VERSION,
 } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../i18n/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../../i18n/index.ts';
 import { guardText } from './OpenSurveySheet.tsx';
 
 interface ReportSectionProps {

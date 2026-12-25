@@ -34,6 +34,8 @@ export type PlanProblem =
   | 'clusters-too-few'
   | 'deff-not-positive'
   | 'deff-below-one'
+  | 'deff-very-high'
+  | 'not-a-number'
   | 'population-not-positive'
   | 'days-not-positive'
   | 'household-outside';
@@ -70,7 +72,16 @@ function checkShared(p: { margin: number; deff?: number; clusters?: number }, ra
 
 /** Things to tell the user that do not stop the calculation. */
 export const planWarnings = (p: { deff?: number }): PlanProblem[] =>
-  p.deff !== undefined && p.deff > 0 && p.deff < 1 ? ['deff-below-one'] : [];
+  p.deff === undefined || !(p.deff > 0)
+    ? []
+    : p.deff < 1
+      ? ['deff-below-one']
+      : p.deff > HIGHEST_USUAL_DEFF
+        ? ['deff-very-high']
+        : [];
+
+/** Above this a design effect is more likely a slip of the decimal sign than a plan. Our choice. */
+export const HIGHEST_USUAL_DEFF = 5;
 
 /** Children to measure for a rate with the wanted margin. */
 export function sampleForRate(p: RatePlan): number {

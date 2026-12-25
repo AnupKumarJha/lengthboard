@@ -31,6 +31,11 @@ export interface UnitReport {
   /** Too few children for any judgement; `findings` is then empty. */
   tooFew: boolean;
   findings: UnitFinding[];
+  /**
+   * How many readings end in 0 or 5: heights, or arm readings when no height was taken. Counted for every unit, also for
+   * those with too few children to judge, because "14 of 14" is worth a visit on the first evening.
+   */
+  rounded: { of: 'height' | 'arm'; count: number; n: number } | null;
   /** For information only: teams visit different places, so different averages are normal. */
   meanWhz: number | null;
 }
@@ -95,6 +100,7 @@ export function tonight(
       clusters: [...new Set(own.map(clusterName).filter((c): c is string => c !== null))].sort(byName),
       tooFew: own.length < minimum,
       findings: [],
+      rounded: roundedOf(own),
       meanWhz: kept.length > 0 ? kept.reduce((a, b) => a + b, 0) / kept.length : null,
     };
     reports.push(report);
@@ -109,6 +115,19 @@ export function tonight(
     report.findings.push({ ...rest, adjusted: a, level });
   });
   return reports;
+}
+
+function roundedOf(own: readonly Scored[]): UnitReport['rounded'] {
+  const heights = lastDigits(
+    own.map((c) => c.cm),
+    'tenth',
+  );
+  if (heights) return { of: 'height', count: heights.endIn0or5, n: heights.n };
+  const arms = lastDigits(
+    own.map((c) => c.muacMm),
+    'whole',
+  );
+  return arms ? { of: 'arm', count: arms.endIn0or5, n: arms.n } : null;
 }
 
 function testsOf(

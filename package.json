@@ -2,7 +2,7 @@
   "name": "lengthboard",
   "version": "0.1.0",
   "description": "Check a child nutrition survey while the children can still be measured again.",
-  "license": "GPL-3.0-or-later",
+  "license": "GPL-3.0-only",
   "author": "Anup Kumar Jha",
   "homepage": "https://github.com/AnupKumarJha/lengthboard#readme",
   "repository": {

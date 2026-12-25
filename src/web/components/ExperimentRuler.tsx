@@ -5,7 +5,7 @@
  * Displays both wasting rates (survey-average limits and fixed limits) side by side at the same size.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { dicts, fmt, fmtNum, type Lang } from '../i18n/index.ts';
+import { dicts, fmt, fmtNum, type Lang } from '../../i18n/index.ts';
 
 interface ExperimentRulerProps {
   errorCm: number;

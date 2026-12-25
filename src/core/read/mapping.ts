@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Column mapping, header detection, unit and coding guards (G01-G18), and turning a raw sheet into Children.
+ * Column mapping, header detection, unit and coding guards (G01-G20), and turning a raw sheet into Children.
  * Any guard with level 'stop' sets `opened.blocked = true` so no result can appear until the doubt is settled.
  */
 import { type CompletenessField, type Missing, missingPercent } from '../checks.ts';
@@ -8,13 +8,16 @@ import { beyond, fixedLimits } from '../limits.ts';
 import { moments } from '../stats.ts';
 import type { Child, Position, Sex } from '../types.ts';
 import { ageInDays, DAYS_PER_MONTH, scoreChild } from '../zscore.ts';
+import { type CellNote, outsidePlain } from './cells.ts';
+import { daysBetween, inspectDateColumn, toIsoDate } from './dates.ts';
 import { isBlankRow, type Sheet } from './sheet.ts';
-import { serialToDate } from './xlsx.ts';
+import { normalizeDigits, normalizeText } from './words.ts';
 
 export type Field =
   | 'cluster'
   | 'team'
   | 'measured'
+  | 'household'
   | 'child'
   | 'sex'
   | 'born'
@@ -31,6 +34,7 @@ export const ALL_FIELDS: readonly Field[] = [
   'cluster',
   'team',
   'measured',
+  'household',
   'child',
   'sex',
   'born',
@@ -44,7 +48,8 @@ export const ALL_FIELDS: readonly Field[] = [
   'stratum',
 ];
 
-export type GuardConfirmable = 'G05b' | 'G13' | 'G17';
+/** Doubts a person may settle by saying "it is right as it is", or "count those values as missing". */
+export type GuardConfirmable = 'G02' | 'G03' | 'G04' | 'G05b' | 'G13' | 'G14' | 'G17' | 'G19';
 
 export interface Mapping {
   columns: Partial<Record<Field, number>>;
@@ -61,8 +66,8 @@ export interface Mapping {
   dateOrder: 'dmy' | 'mdy' | 'ymd' | 'serial' | null;
   commaMode: 'decimal' | 'thousands' | null;
   scale: Partial<Record<'kg' | 'cm' | 'muac' | 'months', number>>;
-  /** When G02 detects mixed metres and centimetres: the 1-based Excel rows to multiply by scale.cm. */
-  scaleRows?: number[];
+  /** When a column mixes two units (G02, G03, G04): the 1-based Excel rows the scale applies to. Otherwise all rows. */
+  scaleRows?: Partial<Record<'kg' | 'cm' | 'muac', number[]>>;
   /** True when ages were converted from whole years, so height- and weight-for-age stay off. */
   coarseAges?: boolean;
   /** 1-based Excel row numbers left out by the user (for example, duplicate rows). */
@@ -94,6 +99,7 @@ export interface GuardHit {
 export type ExclusionReason =
   | 'blank'
   | 'no-sex'
+  | 'born-after-visit'
   | 'age-below'
   | 'age-above'
   | 'age-unknown-height-outside'
@@ -104,7 +110,10 @@ export interface Opened {
   children: Child[];
   guards: GuardHit[];
   blocked: boolean;
-  excluded: { row: number; reason: ExclusionReason }[];
+  /** `value`: what the cell said, when that explains the reason. */
+  excluded: { row: number; reason: ExclusionReason; value?: string }[];
+  /** Every cell that was typed in and now counts as missing. */
+  cells: CellNote[];
   rowsRead: number;
   missing: Missing[];
   headers: string[];
@@ -114,24 +123,51 @@ export interface Opened {
 const ALIASES: Record<Field, readonly string[]> = {
   cluster: ['cluster', 'clust', 'psu', 'ea', 'grappe', 'grap', 'zd', 'conglomerado'],
   team: ['team', 'equipe', 'eq', 'enumerator', 'enqueteur', 'measurer', 'mesureur', 'equipo'],
+  // 'survdate' is the column ENA for SMART writes itself; 'dov' is the one WHO Anthro uses.
   measured: [
     'date',
+    'survdate',
+    'surv date',
     'survey date',
     'dos',
     'date of survey',
+    'dov',
+    'date of visit',
+    'visit date',
+    'date of measurement',
+    'measurement date',
+    'interview date',
     'date enquete',
     'date de l enquete',
-    'interview date',
+    'date de visite',
+    'date visite',
+    'date de mesure',
+    'date de la mesure',
+    'date mesure',
+    'date de collecte',
+    'fecha',
   ],
-  child: ['id', 'child', 'child id', 'hh', 'household', 'menage', 'enfant', 'no enfant'],
+  household: ['hh', 'hhid', 'household', 'id household', 'menage', 'id menage', 'hogar'],
+  child: ['id', 'child', 'child id', 'enfant', 'id enfant', 'nino'],
   sex: ['sex', 'sexe', 'gender', 'genre', 'sexo'],
-  born: ['dob', 'birth', 'birthdate', 'date of birth', 'ddn', 'date naissance', 'date de naissance'],
+  born: [
+    'dob',
+    'birth',
+    'birthdate',
+    'date of birth',
+    'birthdat',
+    'ddn',
+    'date naiss',
+    'date naissance',
+    'date de naissance',
+    'fecha de nacimiento',
+  ],
   months: ['age', 'agemons', 'age months', 'age mois', 'months', 'mois', 'edad'],
   kg: ['weight', 'wt', 'poids', 'peso', 'wgt'],
   cm: ['height', 'ht', 'length', 'lenhei', 'taille', 'talla', 'hgt'],
   position: ['measure', 'position', 'lying', 'standing', 'couche debout', 'lorh'],
   muac: ['muac', 'pb', 'perimetre brachial', 'armc', 'arm circumference'],
-  oedema: ['oedema', 'edema', 'oedeme', 'oedemes'],
+  oedema: ['oedema', 'edema', 'oedeme', 'oedemes', 'odeme', 'odemes', 'edeme', 'edemes', 'swelling'],
   weighting: ['sw', 'wt factor', 'wtfactor', 'sampling weight', 'poids sondage', 'ponderation'],
   stratum: ['strata', 'stratum', 'strate', 'region'],
 };
@@ -164,33 +200,13 @@ const UNIT_WORDS = new Set([
 
 const MAX_ROWS = 50_000;
 
-/** Lower-case, accents stripped, punctuation turned into single spaces. */
-export function normalizeText(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/œ/g, 'oe')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-/** Converts Arabic-Indic, Extended Arabic-Indic and Devanagari digits to ASCII 0-9. */
-export function normalizeDigits(text: string): string {
-  let out = '';
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code >= 0x0660 && code <= 0x0669) out += String(code - 0x0660);
-    else if (code >= 0x06f0 && code <= 0x06f9) out += String(code - 0x06f0);
-    else if (code >= 0x0966 && code <= 0x096f) out += String(code - 0x0966);
-    else if (code === 0x066b) out += '.';
-    else out += text[i];
-  }
-  return out;
-}
+/** Above this share of a column (and at least so many cells), values that drop out stop the analysis. Our choice. */
+const MOST_LOST_SHARE = 0.05;
+const FEWEST_LOST_CELLS = 3;
 
 function matchHeader(raw: string): { field: Field; exact: boolean; length: number } | null {
-  const norm = normalizeText(raw);
+  // "N° Ménage", "No. enfant" and "Num grappe" name the thing behind the number sign.
+  const norm = normalizeText(raw).replace(/^(?:n|no|nr|num|numero|number) (?=.)/, '');
   if (!norm) return null;
   let best: { field: Field; exact: boolean; length: number } | null = null;
   for (const field of ALL_FIELDS) {
@@ -386,6 +402,20 @@ const KNOWN_SEX_PAIRS: readonly [string, string][] = [
   ['g', 'f'],
 ];
 
+/** Whole words mean the same whatever else is in the column, so "Fille" may stand among M and F. */
+const SEX_WORDS: Record<string, Sex> = Object.assign(Object.create(null) as Record<string, Sex>, {
+  male: 'boy',
+  masculin: 'boy',
+  garcon: 'boy',
+  homme: 'boy',
+  boy: 'boy',
+  female: 'girl',
+  feminin: 'girl',
+  fille: 'girl',
+  femme: 'girl',
+  girl: 'girl',
+});
+
 export function detectSexCodes(sheet: Sheet, startRow: number, col: number | undefined): Record<string, Sex> {
   if (col === undefined) return {};
   const counts = new Map<string, number>();
@@ -403,9 +433,11 @@ export function detectSexCodes(sheet: Sheet, startRow: number, col: number | und
     if (hasBoy && hasGirl) {
       // '0' and '1' together is always ambiguous (G05a), never auto-decoded.
       if (boy === '1' && counts.has('0')) return {};
-      return { [boy]: 'boy', [girl]: 'girl' };
+      return withWords({ [boy]: 'boy', [girl]: 'girl' }, codes);
     }
   }
+  const words = withWords({}, codes);
+  if (new Set(Object.values(words)).size === 2) return words;
   // Single-sex survey (for example, only girls: 'f', 'female', '2', 'fille', 'girl').
   if (codes.length === 1) {
     const only = codes[0] as string;
@@ -418,6 +450,15 @@ export function detectSexCodes(sheet: Sheet, startRow: number, col: number | und
   return {};
 }
 
+function withWords(known: Record<string, Sex>, codes: readonly string[]): Record<string, Sex> {
+  const out = { ...known };
+  for (const code of codes) {
+    const sex = SEX_WORDS[code];
+    if (sex && !(code in out)) out[code] = sex;
+  }
+  return out;
+}
+
 /** Applies a user's repair choice and returns a fresh mapping. */
 export function applyRepair(mapping: Mapping, repair: Repair, answer?: string): Mapping {
   const next: Mapping = {
@@ -425,16 +466,15 @@ export function applyRepair(mapping: Mapping, repair: Repair, answer?: string): 
     columns: { ...mapping.columns },
     sexCodes: { ...mapping.sexCodes },
     scale: { ...mapping.scale },
+    scaleRows: { ...mapping.scaleRows },
     leaveOutRows: [...mapping.leaveOutRows],
     confirmed: [...mapping.confirmed],
   };
   switch (repair.kind) {
     case 'scale':
       next.scale[repair.field] = repair.by;
-      if (repair.field === 'cm') {
-        if (repair.rows) next.scaleRows = [...repair.rows];
-        else delete next.scaleRows;
-      }
+      if (repair.field !== 'months')
+        next.scaleRows = { ...next.scaleRows, [repair.field]: repair.rows ? [...repair.rows] : undefined };
       if (repair.field === 'months' && repair.by === 12) next.coarseAges = true;
       return next;
     case 'swap': {
@@ -490,6 +530,8 @@ export function applyRepair(mapping: Mapping, repair: Repair, answer?: string): 
   }
 }
 
+const NO_VALUE = /^(na|n\/a|null|none|abs|absent|missing|\.|—|-+)$/i;
+
 interface ParsedNum {
   value: number | null;
   decimalComma: boolean;
@@ -499,7 +541,7 @@ interface ParsedNum {
 
 function parseNumber(raw: string, commaMode: Mapping['commaMode']): ParsedNum {
   const trimmed = normalizeDigits(raw).trim();
-  if (!trimmed || /^(na|n\/a|null|none|abs|absent|missing|\.|—|-+)$/i.test(trimmed)) {
+  if (!trimmed || NO_VALUE.test(trimmed)) {
     return { value: null, decimalComma: false, ambiguousComma: false, invalid: false };
   }
   // Strip trailing unit words such as "12.5 kg", "85.2 cm", "135 mm", "24 mois".
@@ -557,120 +599,6 @@ function median(values: readonly number[]): number | null {
     : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2;
 }
 
-interface DateAnalysis {
-  order: 'ymd' | 'dmy' | 'mdy' | 'serial' | null;
-  mixedRows: number[];
-  serialRows: number[];
-  ambiguousSample: string | null;
-  ambiguousRows: number[];
-}
-
-function inspectDateColumn(
-  rows: readonly string[][],
-  startRow: number,
-  firstRow: number,
-  col: number,
-): DateAnalysis {
-  let isoCount = 0;
-  let aOver12 = 0;
-  let bOver12 = 0;
-  const dmyRows: number[] = [];
-  const mdyRows: number[] = [];
-  const serialRows: number[] = [];
-  const ambiguousRows: number[] = [];
-  let ambiguousSample: string | null = null;
-
-  for (let i = startRow; i < rows.length; i++) {
-    const raw = normalizeDigits(rows[i]?.[col] ?? '').trim();
-    if (!raw) continue;
-    const excelRow = firstRow + i;
-    if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(raw)) {
-      isoCount++;
-      continue;
-    }
-    if (/^\d{5}(\.\d+)?$/.test(raw)) {
-      const n = Number(raw);
-      if (n >= 30_000 && n <= 60_000) {
-        serialRows.push(excelRow);
-        continue;
-      }
-    }
-    const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/.exec(raw);
-    if (m) {
-      const a = Number(m[1]);
-      const b = Number(m[2]);
-      if (a > 12 && b <= 12) {
-        aOver12++;
-        dmyRows.push(excelRow);
-      } else if (b > 12 && a <= 12) {
-        bOver12++;
-        mdyRows.push(excelRow);
-      } else if (a <= 12 && b <= 12) {
-        ambiguousRows.push(excelRow);
-        if (!ambiguousSample) ambiguousSample = raw;
-      }
-    }
-  }
-
-  if (serialRows.length > 0) {
-    return { order: null, mixedRows: [], serialRows, ambiguousSample: null, ambiguousRows: [] };
-  }
-  if (aOver12 > 0 && bOver12 > 0) {
-    return {
-      order: null,
-      mixedRows: [...dmyRows, ...mdyRows].sort((x, y) => x - y),
-      serialRows: [],
-      ambiguousSample: null,
-      ambiguousRows: [],
-    };
-  }
-  if (aOver12 > 0)
-    return { order: 'dmy', mixedRows: [], serialRows: [], ambiguousSample: null, ambiguousRows: [] };
-  if (bOver12 > 0)
-    return { order: 'mdy', mixedRows: [], serialRows: [], ambiguousSample: null, ambiguousRows: [] };
-  if (ambiguousRows.length > 0) {
-    return { order: null, mixedRows: [], serialRows: [], ambiguousSample, ambiguousRows };
-  }
-  return {
-    order: isoCount > 0 ? 'ymd' : null,
-    mixedRows: [],
-    serialRows: [],
-    ambiguousSample: null,
-    ambiguousRows: [],
-  };
-}
-
-function toIsoDate(raw: string, order: 'ymd' | 'dmy' | 'mdy' | 'serial' | null): string | null {
-  const s = normalizeDigits(raw).trim();
-  if (!s) return null;
-  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s);
-  if (iso) return formatDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-  if (order === 'serial' && /^\d{5}(\.\d+)?$/.test(s)) return serialToDate(Number(s));
-  const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/.exec(s);
-  if (!m) return null;
-  let y = Number(m[3]);
-  if (y < 100) y += y >= 50 ? 1900 : 2000;
-  const a = Number(m[1]);
-  const b = Number(m[2]);
-  if (order === 'mdy') return formatDate(y, a, b);
-  if (order === 'dmy') return formatDate(y, b, a);
-  return null;
-}
-
-function formatDate(year: number, month: number, day: number): string | null {
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  const d = new Date(Date.UTC(year, month - 1, day));
-  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
-
-function daysBetween(bornIso: string, measuredIso: string): number | null {
-  const a = Date.parse(`${bornIso}T00:00:00Z`);
-  const b = Date.parse(`${measuredIso}T00:00:00Z`);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
-  return Math.round((b - a) / 86_400_000);
-}
-
 function parsePosition(raw: string): Position | null {
   const s = normalizeText(raw);
   if (!s) return null;
@@ -693,6 +621,9 @@ function detectOedemaYes(rows: readonly string[][], startRow: number, col: numbe
   if (seen.has('o') && (seen.has('n') || seen.has('non'))) yes.add('o');
   return yes;
 }
+
+/** "2 ans" or "400 jours" in a column of months would be read as 2 or 400 months. */
+const OTHER_AGE_UNIT = /\d\s*(?:ans?|years?|yrs?|jours?|days?)\.?$/i;
 
 const MISSING_CODES_ANY = new Set([999, 999.9, 9999, -9]);
 const MISSING_CODES_KG_OR_AGE = new Set([99, 99.9, 999, 999.9, 9999, -9]);
@@ -774,6 +705,7 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
       guards,
       blocked: true,
       excluded: [],
+      cells: [],
       rowsRead,
       missing: [],
       headers: mapping.headers,
@@ -801,6 +733,7 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
       guards,
       blocked: true,
       excluded: [],
+      cells: [],
       rowsRead,
       missing: missingPercent({ sex: 0, age: 0, kg: 0, cm: 0, muac: 0 }, 0),
       headers: mapping.headers,
@@ -811,10 +744,13 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
   const dateCols = [cols.measured, cols.born].filter((c): c is number => c !== undefined);
   const dateOrder = mapping.dateOrder;
   const dateOrders = new Map<number, Mapping['dateOrder']>();
+  // Columns whose date layout is still in doubt: their cells are not unreadable, only undecided.
+  const undecidedDates = new Set<number>();
   for (const dcol of dateCols) {
     const info = inspectDateColumn(sheet.rows, start, sheet.firstRow, dcol);
     dateOrders.set(dcol, info.order ?? mapping.dateOrder);
     if (info.mixedRows.length > 0) {
+      undecidedDates.add(dcol);
       guards.push({
         id: 'G07',
         level: 'stop',
@@ -824,6 +760,7 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
         facts: { kind: 'mixed-formats' },
       });
     } else if (info.serialRows.length > 0 && dateOrder !== 'serial') {
+      undecidedDates.add(dcol);
       guards.push({
         id: 'G07',
         level: 'stop',
@@ -833,6 +770,7 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
         facts: { kind: 'serials' },
       });
     } else if (info.ambiguousRows.length > 0 && dateOrder === null) {
+      undecidedDates.add(dcol);
       guards.push({
         id: 'G07',
         level: 'stop',
@@ -858,6 +796,11 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
   for (const [k, v] of Object.entries(mapping.sexCodes)) sexMap[cleanCode(k)] = v;
   const unknownSexCodes = [...sexCounts.keys()].filter((c) => !(c in sexMap));
   const unknownSexRows = unknownSexCodes.reduce((sum, c) => sum + (sexCounts.get(c) ?? 0), 0);
+  const rowsWithUnknownSex: number[] = [];
+  for (let i = start; i < sheet.rows.length && unknownSexRows > 0; i++) {
+    const code = cleanCode(sheet.rows[i]?.[cols.sex] ?? '');
+    if (code && !(code in sexMap)) rowsWithUnknownSex.push(sheet.firstRow + i);
+  }
   if (
     totalNonEmptySex > 0 &&
     (Object.keys(sexMap).length === 0 || unknownSexRows / totalNonEmptySex >= 0.05)
@@ -869,7 +812,7 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
     guards.push({
       id: 'G05a',
       level: 'stop',
-      rows: [],
+      rows: rowsWithUnknownSex.slice(0, 20),
       count: unknownSexRows,
       repair: sexCounts.size > 2 ? null : { kind: 'sexBoy', codes: topCodes },
       facts: { codes: sexCounts.size, a: topCodes[0] ?? '', b: topCodes[1] ?? '' },
@@ -949,7 +892,12 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
   const medKg = median(rawKg.map((x) => x.v));
   if (mapping.scale.cm === undefined && medCm !== null) {
     const below3 = rawCm.filter((x) => x.v < 3);
-    if (below3.length && below3.length < rawCm.length && rawCm.some((x) => x.v >= 35 && x.v <= 150)) {
+    if (
+      !mapping.confirmed.includes('G02') &&
+      below3.length &&
+      below3.length < rawCm.length &&
+      rawCm.some((x) => x.v >= 35 && x.v <= 150)
+    ) {
       const rows = below3.map((x) => x.row);
       guards.push({
         id: 'G02',
@@ -982,7 +930,21 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
 
   // G03: weight in grams, or weight & height swapped.
   if (mapping.scale.kg === undefined && medKg !== null) {
-    if (medKg > 500) {
+    const grams = rawKg.filter((x) => x.v >= 500 && x.v <= 60_000).map((x) => x.row);
+    if (
+      !mapping.confirmed.includes('G03') &&
+      grams.length > 0 &&
+      rawKg.some((x) => !outsidePlain('kg', x.v))
+    ) {
+      guards.push({
+        id: 'G03',
+        level: 'stop',
+        rows: grams,
+        count: grams.length,
+        repair: { kind: 'scale', field: 'kg', by: 0.001, rows: grams },
+        facts: { kind: 'mixed' },
+      });
+    } else if (medKg > 500) {
       guards.push({
         id: 'G03',
         level: 'stop',
@@ -1007,7 +969,22 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
   let muacScale = mapping.scale.muac;
   const medMuac = median(rawMuac.map((x) => x.v));
   if (cols.muac !== undefined && medMuac !== null && muacScale === undefined) {
-    if (medMuac >= 80 && medMuac <= 260) {
+    // The two ranges do not overlap, so a reading that fits one of them cannot be the other unit.
+    const inCm = rawMuac.filter((x) => x.v >= 5 && x.v <= 35).map((x) => x.row);
+    if (
+      !mapping.confirmed.includes('G04') &&
+      inCm.length > 0 &&
+      rawMuac.some((x) => !outsidePlain('muac', x.v))
+    ) {
+      guards.push({
+        id: 'G04',
+        level: 'stop',
+        rows: inCm,
+        count: inCm.length,
+        repair: { kind: 'scale', field: 'muac', by: 10, rows: inCm },
+        facts: { kind: 'mixed' },
+      });
+    } else if (medMuac >= 80 && medMuac <= 260) {
       muacScale = 1;
       guards.push({
         id: 'G04',
@@ -1087,11 +1064,16 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
       });
   }
   const leaveOut = new Set(mapping.leaveOutRows);
-  const scaleRowSet = mapping.scaleRows ? new Set(mapping.scaleRows) : null;
+  const scaleRowSets = {
+    kg: mapping.scaleRows?.kg ? new Set(mapping.scaleRows.kg) : null,
+    cm: mapping.scaleRows?.cm ? new Set(mapping.scaleRows.cm) : null,
+    muac: mapping.scaleRows?.muac ? new Set(mapping.scaleRows.muac) : null,
+  };
   const children: Child[] = [];
-  const excluded: { row: number; reason: ExclusionReason }[] = [];
+  const excluded: Opened['excluded'] = [];
   const blankRows: number[] = [];
-  const plainLimitRows: number[] = [];
+  const cells: CellNote[] = [];
+  const filled: Partial<Record<Field, number>> = {};
   const dateGaps: { row: number; diff: number }[] = [];
   const missingCounts: Record<CompletenessField, number> = { sex: 0, age: 0, kg: 0, cm: 0, muac: 0 };
   let nonBlankCount = 0;
@@ -1121,17 +1103,57 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
     const sexCode = cleanCode(cell('sex'));
     const sex: Sex | null = sexCode ? (sexMap[sexCode] ?? null) : null;
 
-    const measured =
-      cols.measured !== undefined ? toIsoDate(cell('measured'), dateOrders.get(cols.measured) ?? null) : null;
-    const born = cols.born !== undefined ? toIsoDate(cell('born'), dateOrders.get(cols.born) ?? null) : null;
-    let typedMonths = cols.months !== undefined ? parseNumber(cell('months'), mapping.commaMode).value : null;
-    if (typedMonths !== null && MISSING_CODES_KG_OR_AGE.has(typedMonths)) {
-      plainLimitRows.push(excelRow);
-      typedMonths = null;
-    }
-    if (typedMonths !== null && mapping.scale.months !== undefined) {
-      typedMonths *= mapping.scale.months;
-    }
+    const setAside = (field: Field, problem: CellNote['problem']) =>
+      cells.push({ row: excelRow, field, raw: cell(field), problem });
+    const count = (field: Field) => {
+      filled[field] = (filled[field] ?? 0) + 1;
+    };
+
+    const readDate = (field: 'measured' | 'born'): string | null => {
+      const col = cols[field];
+      if (col === undefined || cell(field) === '') return null;
+      count(field);
+      const iso = toIsoDate(cell(field), dateOrders.get(col) ?? null);
+      if (iso === null && !undecidedDates.has(col))
+        setAside(field, NO_VALUE.test(cell(field)) ? 'missing-code' : 'unreadable');
+      return iso;
+    };
+    const measured = readDate('measured');
+    const born = readDate('born');
+
+    /** A number that is there, can be read and is no code for "missing". */
+    const readNumber = (
+      field: 'months' | 'kg' | 'cm' | 'muac',
+      codes: ReadonlySet<number>,
+    ): number | null => {
+      if (cols[field] === undefined || cell(field) === '') return null;
+      count(field);
+      const p = parseNumber(cell(field), mapping.commaMode);
+      const otherUnit = field === 'months' && OTHER_AGE_UNIT.test(cell(field));
+      if (p.invalid || otherUnit || (p.ambiguousComma && field !== 'kg' && field !== 'cm')) {
+        setAside(field, 'unreadable');
+        return null;
+      }
+      if (p.value !== null && codes.has(p.value)) {
+        setAside(field, 'missing-code');
+        return null;
+      }
+      return p.value;
+    };
+    /** The same in kg, cm or mm, or `null` when it is outside the plain limits. */
+    const readMeasure = (field: 'kg' | 'cm' | 'muac', codes: ReadonlySet<number>): number | null => {
+      let value = readNumber(field, codes);
+      if (value === null) return null;
+      const scale = field === 'muac' ? muacScale : mapping.scale[field];
+      const only = scaleRowSets[field];
+      if (scale !== undefined && (!only || only.has(excelRow))) value *= scale;
+      if (!outsidePlain(field, value)) return value;
+      setAside(field, 'outside-limits');
+      return null;
+    };
+
+    let typedMonths = readNumber('months', MISSING_CODES_KG_OR_AGE);
+    if (typedMonths !== null && mapping.scale.months !== undefined) typedMonths *= mapping.scale.months;
 
     let ageDays: number | null = null;
     let months: number | null = null;
@@ -1150,49 +1172,9 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
       ageDays = mapping.coarseAges ? null : months >= 0 ? ageInDays(months) : null;
     }
 
-    let kg = cols.kg !== undefined ? parseNumber(cell('kg'), mapping.commaMode).value : null;
-    if (kg !== null) {
-      if (MISSING_CODES_KG_OR_AGE.has(kg)) {
-        plainLimitRows.push(excelRow);
-        kg = null;
-      } else {
-        if (mapping.scale.kg !== undefined) kg *= mapping.scale.kg;
-        if (kg < 0.5 || kg > 60) {
-          plainLimitRows.push(excelRow);
-          kg = null;
-        }
-      }
-    }
-
-    let cm = cols.cm !== undefined ? parseNumber(cell('cm'), mapping.commaMode).value : null;
-    if (cm !== null) {
-      if (MISSING_CODES_ANY.has(cm)) {
-        plainLimitRows.push(excelRow);
-        cm = null;
-      } else {
-        if (mapping.scale.cm !== undefined && (!scaleRowSet || scaleRowSet.has(excelRow))) {
-          cm *= mapping.scale.cm;
-        }
-        if (cm < 35 || cm > 150) {
-          plainLimitRows.push(excelRow);
-          cm = null;
-        }
-      }
-    }
-
-    let muacMm = cols.muac !== undefined ? parseNumber(cell('muac'), mapping.commaMode).value : null;
-    if (muacMm !== null) {
-      if (MISSING_CODES_ANY.has(muacMm)) {
-        plainLimitRows.push(excelRow);
-        muacMm = null;
-      } else {
-        if (muacScale !== undefined) muacMm *= muacScale;
-        if (muacMm < 50 || muacMm > 350) {
-          plainLimitRows.push(excelRow);
-          muacMm = null;
-        }
-      }
-    }
+    const kg = readMeasure('kg', MISSING_CODES_KG_OR_AGE);
+    const cm = readMeasure('cm', MISSING_CODES_ANY);
+    const muacMm = readMeasure('muac', MISSING_CODES_ANY);
 
     if (sex === null) missingCounts.sex++;
     if (months === null) missingCounts.age++;
@@ -1202,9 +1184,11 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
 
     const oedema = cols.oedema !== undefined && oedemaYes.has(cleanCode(cell('oedema')));
     const position = cols.position !== undefined ? parsePosition(cell('position')) : null;
+    if (cell('position') !== '' && position === null) setAside('position', 'unreadable');
     const cluster = cols.cluster !== undefined ? cell('cluster') || null : null;
     const team = cols.team !== undefined ? cell('team') || null : null;
     const stratum = cols.stratum !== undefined ? cell('stratum') || null : null;
+    const household = cols.household !== undefined ? cell('household') || null : null;
     const label = cols.child !== undefined ? cell('child') || null : null;
     const weightVal =
       cols.weighting !== undefined ? parseNumber(cell('weighting'), mapping.commaMode).value : null;
@@ -1221,10 +1205,14 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
 
     // Apply eligibility rules (3.4) with a single fixed reason per excluded row.
     if (sex === null) {
-      excluded.push({ row: excelRow, reason: 'no-sex' });
+      excluded.push({ row: excelRow, reason: 'no-sex', value: cell('sex') || undefined });
       continue;
     }
     if (months !== null) {
+      if (months < 0 && born !== null) {
+        excluded.push({ row: excelRow, reason: 'born-after-visit', value: cell('born') });
+        continue;
+      }
       if (months < minAge) {
         excluded.push({ row: excelRow, reason: 'age-below' });
         continue;
@@ -1256,6 +1244,7 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
       team,
       stratum,
       measured,
+      household,
       label,
       weighting,
     });
@@ -1303,16 +1292,51 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
     });
   }
 
-  // G14: plain limits / missing codes.
-  if (plainLimitRows.length > 0) {
-    const uniq = [...new Set(plainLimitRows)];
+  // G14: outside plain limits, or a code for a missing value. G19: typed in, but not a number or a date we can read.
+  // Both list the rows, and both stop when a column loses too much to be trusted without a word from the user.
+  // While a unit is still in doubt, the unit is the question to ask, not the values it pushes out of range.
+  if (!guards.some((g) => g.level === 'stop' && ['G02', 'G03', 'G04'].includes(g.id))) {
+    for (const [id, problems, stoppers] of [
+      ['G14', ['outside-limits', 'missing-code'], ['outside-limits']],
+      ['G19', ['unreadable'], ['unreadable']],
+    ] as const) {
+      const own = cells.filter((c) => (problems as readonly string[]).includes(c.problem));
+      if (own.length === 0) continue;
+      const heavy = own.filter((c) => (stoppers as readonly string[]).includes(c.problem));
+      const tooMany = ALL_FIELDS.find((f) => {
+        const n = heavy.filter((c) => c.field === f).length;
+        return f !== 'position' && n >= FEWEST_LOST_CELLS && n / (filled[f] ?? 1) > MOST_LOST_SHARE;
+      });
+      const stop = tooMany !== undefined && !mapping.confirmed.includes(id);
+      const shown = stop ? heavy.filter((c) => c.field === tooMany) : own;
+      const rows = [...new Set(shown.map((c) => c.row))];
+      guards.push({
+        id,
+        level: stop ? 'stop' : 'note',
+        rows: rows.slice(0, 50),
+        count: rows.length,
+        repair: stop ? { kind: 'confirm', id } : null,
+        facts: {
+          field: shown[0]?.field ?? '',
+          sample: shown[0]?.raw ?? '',
+          of: filled[tooMany ?? 'kg'] ?? 0,
+        },
+      });
+    }
+  }
+
+  // G20: without a column for swelling of both feet, no rate and no reminder can know about it.
+  if (cols.oedema === undefined) {
+    const near = mapping.headers.findIndex(
+      (h, i) => /dem|enfl|gonfl|swell/.test(normalizeText(h)) && !Object.values(cols).includes(i),
+    );
     guards.push({
-      id: 'G14',
+      id: 'G20',
       level: 'note',
-      rows: uniq.slice(0, 50),
-      count: uniq.length,
-      repair: null,
-      facts: {},
+      rows: [],
+      count: 0,
+      repair: { kind: 'choose', field: 'oedema' },
+      facts: near >= 0 ? { near: mapping.headers[near] as string } : {},
     });
   }
 
@@ -1467,6 +1491,7 @@ export function openSheet(sheet: Sheet, mapping: Mapping, options: { ages?: [num
     guards,
     blocked,
     excluded,
+    cells,
     rowsRead,
     missing: missingPercent(missingCounts, nonBlankCount),
     headers: mapping.headers,

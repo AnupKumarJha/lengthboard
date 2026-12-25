@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Last digits. Careful reading spreads them evenly; a tired eye piles them up on 0 and 5. */
-import { binomialQuantile, chi2Of, chi2Upper } from './stats.ts';
+import { binomialQuantile, binomialUpper, chi2Of, chi2Upper } from './stats.ts';
 
 export interface DigitTest {
   /** How many measurements end in 0, 1, ... 9. */
@@ -45,6 +45,31 @@ export function lastDigits(values: readonly (number | null)[], unit: DigitUnit):
     counts[d] = (counts[d] as number) + 1;
   }
   return digitTest(counts);
+}
+
+/** What makes a set of last digits uneven, so that nobody is told "too many 0 and 5" when there are too few. */
+export interface DigitStory {
+  /** More readings end in 0 or 5 than chance explains. If false, another habit is behind the score. */
+  roundsTo0or5: boolean;
+  /** Digits that come clearly too often, most excessive first, three at most. */
+  often: number[];
+  /** Digits that come clearly too seldom. */
+  rare: number[];
+}
+
+export function digitStory(t: DigitTest): DigitStory {
+  const expected = t.n / 10;
+  const spread = Math.sqrt(expected * 0.9);
+  const byExcess = t.counts
+    .map((c, digit) => ({ digit, z: (c - expected) / spread }))
+    .sort((a, b) => b.z - a.z || a.digit - b.digit);
+  const often = byExcess.filter((d) => d.z >= 2).slice(0, 3);
+  const rare = byExcess.filter((d) => d.z <= -2).slice(-3);
+  return {
+    roundsTo0or5: t.endIn0or5 > t.n / 5 && binomialUpper(t.endIn0or5, t.n, 0.2) < 0.05,
+    often: (often.length > 0 ? often : byExcess.slice(0, 1)).map((d) => d.digit).sort((a, b) => a - b),
+    rare: rare.map((d) => d.digit).sort((a, b) => a - b),
+  };
 }
 
 /**

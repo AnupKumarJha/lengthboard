@@ -14,7 +14,7 @@ The exact same list (`src/proof/checks.ts`) runs in `npm test`, in `npm run proo
 | Limits, points and severity bands      |      19 |      19 |       0 |     0 | `nipnTK` (`flag.ex01`); SMART guide pp. 6, 8–9, 17–18, 23; de Onis et al. 2019 Table 1        |
 | Severe among all wasted                |      12 |      12 |       0 |     0 | SMART guide p. 25, Table 2                                                                    |
 | Rates, cluster intervals and quantiles |      14 |      14 |       0 |     0 | `mwana` (`wfhz.01`); WebR `survey` (200 surveys × 3 domains); NIST Handbook                   |
-| Sample size planner                    |       8 |       8 |       0 |     0 | ENA Manual Examples 2.2–2.4 & Annex 2 (printed pp. 64–66)                                     |
+| Sample size planner                    |       8 |       8 |       0 |     0 | ENA Manual Annex 3, answers to exercises 2.2–2.4 (p. 66) & Annex 2                                   |
 | **Total**                              | **114** | **113** |   **1** | **0** |                                                                                               |
 
 ### Explained difference (`c02`)

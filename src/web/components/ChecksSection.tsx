@@ -16,7 +16,7 @@ import {
   type Survey,
   within,
 } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../i18n/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../../i18n/index.ts';
 
 interface ChecksSectionProps {
   survey: Survey;

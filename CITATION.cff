@@ -6,7 +6,7 @@ type: software
 authors:
   - given-names: Anup Kumar
     family-names: Jha
-license: GPL-3.0-or-later
+license: GPL-3.0-only
 version: 0.1.0
 date-released: 2026-12-25
 repository-code: https://github.com/AnupKumarJha/lengthboard

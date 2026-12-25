@@ -36,7 +36,9 @@ export interface Child {
   stratum: string | null;
   /** The day of measurement, YYYY-MM-DD. */
   measured: string | null;
-  /** Child or household number, only if the user mapped such a column. */
+  /** Household number, only if the user mapped such a column. */
+  household: string | null;
+  /** Child number, only if the user mapped such a column. */
   label: string | null;
   /** Sampling weight; 1 when the survey has none. */
   weighting: number;

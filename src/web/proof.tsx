@@ -9,11 +9,11 @@ import './styles/fonts.ts';
 import './styles/board.css';
 import { render } from 'preact';
 import { useCallback, useEffect, useState } from 'preact/hooks';
+import { dicts, fmt, type Lang, loadLang, saveLang } from '../i18n/index.ts';
 import { groups, wholeSets } from '../proof/checks.ts';
 import { type Group, type Result, runAll, type Summary, summarise } from '../proof/harness.ts';
 import { Footer } from './components/Footer.tsx';
 import { Header } from './components/Header.tsx';
-import { dicts, fmt, type Lang, loadLang, saveLang } from './i18n/index.ts';
 
 function ProofPage() {
   const [lang, setLang] = useState<Lang>(loadLang);

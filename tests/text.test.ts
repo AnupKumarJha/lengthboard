@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { en } from '../src/web/i18n/en.ts';
-import { fr } from '../src/web/i18n/fr.ts';
-import { fmtNum } from '../src/web/i18n/index.ts';
+import { en } from '../src/i18n/en.ts';
+import { fr } from '../src/i18n/fr.ts';
+import { fmtNum } from '../src/i18n/index.ts';
 
 function flattenStrings(obj: unknown, prefix = ''): [string, string][] {
   if (typeof obj === 'string') return [[prefix, obj]];

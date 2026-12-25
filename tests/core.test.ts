@@ -190,7 +190,7 @@ describe('CLI acceptance and exit codes', () => {
   it('supports French output, zscore, samplesize, tonight, slip, map, and error exit codes', () => {
     const fr = runCli(['check', 'data/examples/kabul.csv', '--lang', 'fr']);
     expect(fr.code).toBe(0);
-    expect(fr.stdout).toContain('3,6%');
+    expect(fr.stdout).toContain('3,6\u00a0%');
     expect(fr.stdout).toContain('LIRE AVEC PRUDENCE');
 
     const z = runCli(['zscore', '--sex', 'girl', '--months', '24', '--cm', '77.5', '--kg', '9.1']);

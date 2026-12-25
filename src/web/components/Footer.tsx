@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { VERSION } from '../../core/index.ts';
-import { dicts, type Lang } from '../i18n/index.ts';
+import { dicts, type Lang } from '../../i18n/index.ts';
 
 export function Footer({ lang }: { lang: Lang }) {
   const t = dicts[lang];

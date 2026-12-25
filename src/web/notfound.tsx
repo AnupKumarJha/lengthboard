@@ -3,9 +3,9 @@ import './styles/fonts.ts';
 import './styles/board.css';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { dicts, type Lang, loadLang, saveLang } from '../i18n/index.ts';
 import { Footer } from './components/Footer.tsx';
 import { Header } from './components/Header.tsx';
-import { dicts, type Lang, loadLang, saveLang } from './i18n/index.ts';
 
 function NotFoundPage() {
   const [lang, setLang] = useState<Lang>(loadLang);

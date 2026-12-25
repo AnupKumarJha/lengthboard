@@ -20,7 +20,7 @@ import {
   type Sheet,
   sha256Hex,
 } from '../../core/index.ts';
-import { dicts, fmt, fmtNum, type Lang } from '../i18n/index.ts';
+import { dicts, fmt, fmtNum, type Lang } from '../../i18n/index.ts';
 
 export interface LoadedSurvey {
   name: string;

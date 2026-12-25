@@ -20,6 +20,7 @@ export interface SlipRow {
   row: number;
   cluster: string | null;
   team: string | null;
+  household: string | null;
   label: string | null;
   sex: Sex | null;
   months: number | null;
@@ -119,8 +120,8 @@ export function remeasureSlip(
   const slip = key.map(({ row }): SlipRow => {
     const child = rowOf.get(row) as Scored;
     const cluster = clusterName(child);
-    const { team, label, sex, months } = child;
-    return { row, cluster, team, label, sex, months };
+    const { team, household, label, sex, months } = child;
+    return { row, cluster, team, household, label, sex, months };
   });
   return { slip, key };
 }

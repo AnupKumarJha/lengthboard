@@ -6,7 +6,8 @@
 import { type PlainView, plainView, type TenChecks, tenChecks } from './checks.ts';
 import { beyond, fixedLimits, LIMITED, type Limits, surveyLimits } from './limits.ts';
 import { ARM_SEVERE, findRate, type Rate, rates } from './rates.ts';
-import type { Opened } from './read/mapping.ts';
+import { setAside } from './read/cells.ts';
+import type { GuardHit, Opened } from './read/mapping.ts';
 import { evenings, tonight, type UnitReport } from './tonight.ts';
 import type { LimitRule, Scored, TableRule } from './types.ts';
 import { scoreChildren } from './zscore.ts';
@@ -16,10 +17,14 @@ export const VERSION = '0.1.0';
 /** Thrown when someone asks for results from a file whose columns or units are still in doubt. */
 export class BlockedError extends Error {
   readonly guardIds: string[];
-  constructor(guardIds: string[]) {
+  /** What has to be settled first, with rows and the proposed repair. */
+  readonly guards: GuardHit[];
+  constructor(guards: GuardHit[]) {
+    const guardIds = guards.map((g) => g.id);
     super(`Blocked by guards: ${guardIds.join(', ')}`);
     this.name = 'BlockedError';
     this.guardIds = guardIds;
+    this.guards = guards;
   }
 }
 
@@ -42,6 +47,8 @@ export interface Survey {
   dates: string[];
   /** Children with MUAC < 115 mm or oedema, for referral verification under local protocols. */
   urgentRows: number[];
+  /** Rows with an arm reading that could not be used. The list of urgent rows cannot know about these children. */
+  armNotRead: number[];
   sensitivity: SensitivityRow[];
   table: TableRule;
   width: number;
@@ -52,7 +59,7 @@ export function analyse(
   options: { table?: TableRule; width?: number; until?: string } = {},
 ): Survey {
   if (opened.blocked) {
-    throw new BlockedError(opened.guards.filter((g) => g.level === 'stop').map((g) => g.id));
+    throw new BlockedError(opened.guards.filter((g) => g.level === 'stop'));
   }
   const { table = 'age', width = 3, until } = options;
   const scored = scoreChildren(opened.children, { table });
@@ -71,6 +78,7 @@ export function analyse(
       (c) => c.oedema || (c.muacMm !== null && c.muacMm < ARM_SEVERE && (c.months === null || c.months >= 6)),
     )
     .map((c) => c.row);
+  const armNotRead = [...new Set(opened.cells.filter((c) => c.field === 'muac').map((c) => c.row))];
 
   const hasPosition = opened.children.some((c) => c.position !== null);
   const tablesToCheck: TableRule[] = hasPosition ? ['age', 'recorded', 87, 85] : ['age', 87, 85];
@@ -100,6 +108,7 @@ export function analyse(
     clusters,
     dates,
     urgentRows,
+    armNotRead,
     sensitivity,
     table,
     width,
@@ -183,7 +192,10 @@ export function childrenToCsv(survey: Survey, lang: 'en' | 'fr' = 'en'): string 
   return `\ufeff${header.join(sep)}\n${rows.map((r) => r.line).join('\n')}\n`;
 }
 
-/** Lists only rows beyond either set of limits, for checking against paper forms. */
+/**
+ * Rows to compare with the paper forms: scores beyond either set of limits, rows that were left out, and cells that count
+ * as missing because of what was typed. The last column says why, in words.
+ */
 export function flaggedRowsToCsv(survey: Survey, lang: 'en' | 'fr' = 'en'): string {
   const sep = lang === 'fr' ? ';' : ',';
   const num = (v: number | null, digits?: number): string => {
@@ -204,12 +216,20 @@ export function flaggedRowsToCsv(survey: Survey, lang: 'en' | 'fr' = 'en'): stri
     'whz',
     'beyond_fixed',
     'beyond_survey',
+    'why',
   ];
-  const lines = [header.join(sep)];
+  const lines: { row: number; line: string }[] = [];
+  const whyOf = new Map<number, string[]>();
+  for (const { row, text } of setAside(survey.opened, lang))
+    whyOf.set(row, [...(whyOf.get(row) ?? []), text]);
+  const inAnalysis = new Set(survey.scored.map((c) => c.row));
   for (const c of survey.scored) {
     const bf = LIMITED.filter((i) => beyond(c.z[i], i, survey.limits.fixed));
     const bs = LIMITED.filter((i) => beyond(c.z[i], i, survey.limits.survey));
-    if (bf.length === 0 && bs.length === 0) continue;
+    const why = whyOf.get(c.row) ?? [];
+    if (bf.length === 0 && bs.length === 0 && why.length === 0) continue;
+    if (bf.length > 0 || bs.length > 0)
+      why.unshift(lang === 'fr' ? 'score hors limites' : 'score beyond the limits');
     const fields = [
       String(c.row),
       c.cluster ?? '',
@@ -223,8 +243,20 @@ export function flaggedRowsToCsv(survey: Survey, lang: 'en' | 'fr' = 'en'): stri
       num(c.z.whz, 2),
       bf.join('+'),
       bs.join('+'),
+      why.join('; '),
     ];
-    lines.push(fields.map((f, i) => (i === 1 || i === 2 ? safeCsvCell(f, sep) : f)).join(sep));
+    lines.push({
+      row: c.row,
+      line: fields.map((f, i) => (i === 1 || i === 2 || i === 12 ? safeCsvCell(f, sep) : f)).join(sep),
+    });
   }
-  return `\ufeff${lines.join('\n')}\n`;
+  for (const [row, why] of whyOf) {
+    if (inAnalysis.has(row)) continue;
+    lines.push({
+      row,
+      line: [String(row), ...new Array<string>(11).fill(''), safeCsvCell(why.join('; '), sep)].join(sep),
+    });
+  }
+  lines.sort((a, b) => a.row - b.row);
+  return `\ufeff${[header.join(sep), ...lines.map((l) => l.line)].join('\n')}\n`;
 }

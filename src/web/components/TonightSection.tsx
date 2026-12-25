@@ -14,7 +14,7 @@ import {
   type UnitFinding,
   type UnitReport,
 } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../i18n/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../../i18n/index.ts';
 
 interface TonightSectionProps {
   survey: Survey;

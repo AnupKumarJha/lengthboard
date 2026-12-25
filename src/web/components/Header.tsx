@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { dicts, type Lang } from '../i18n/index.ts';
+import { dicts, type Lang } from '../../i18n/index.ts';
 
 interface HeaderProps {
   lang: Lang;

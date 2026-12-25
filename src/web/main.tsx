@@ -22,6 +22,7 @@ import {
   sha256Hex,
   type TableRule,
 } from '../core/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, type Lang, loadLang, saveLang } from '../i18n/index.ts';
 import { ChecksSection } from './components/ChecksSection.tsx';
 import { ExperimentRuler } from './components/ExperimentRuler.tsx';
 import { type FoldedItem, FoldedRuler } from './components/FoldedRuler.tsx';
@@ -32,7 +33,6 @@ import { type LoadedSurvey, OpenSurveySheet } from './components/OpenSurveySheet
 import { RatesSection } from './components/RatesSection.tsx';
 import { ReportSection } from './components/ReportSection.tsx';
 import { TonightSection } from './components/TonightSection.tsx';
-import { dicts, fmt, fmtInt, fmtNum, type Lang, loadLang, saveLang } from './i18n/index.ts';
 
 async function loadKabulExample(): Promise<LoadedSurvey> {
   const { kabulCsv } = await import('../data/kabul.generated.ts');

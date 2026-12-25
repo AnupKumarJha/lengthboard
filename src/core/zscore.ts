@@ -182,6 +182,7 @@ export function childFrom(known: Partial<Child>): Child {
     team: null,
     stratum: null,
     measured: null,
+    household: null,
     label: null,
     weighting: 1,
     ...known,

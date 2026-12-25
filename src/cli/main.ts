@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Command-line interface for Lengthboard.
- * Exit codes: 0 done, 1 unreadable file, 2 stopped because columns/units are in doubt, 64 wrong usage.
+ * Exit codes: 0 done, 1 unreadable file, 2 stopped because columns or units are in doubt or no child is in scope, 64 wrong usage.
  * Never returns a non-zero exit code for a survey's quality score.
  */
 import { readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
@@ -9,25 +9,35 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   analyse,
+  applyRepair,
   BlockedError,
+  beyond,
   blindSpot,
   childFrom,
   childrenInArea,
   childrenToCsv,
   clusterName,
+  type Field,
   findRate,
+  fixedLimits,
+  type GuardConfirmable,
+  type GuardHit,
   guessMapping,
   households,
   householdsFromPersons,
+  type IndexKey,
   lastDigits,
   MAX_INPUT_BYTES,
   type Mapping,
   openSheet,
+  outsidePlain,
+  PLAIN_LIMITS,
   PlanError,
   type Rate,
   ReadError,
   readFile,
   remeasureSlip,
+  type Sheet,
   type Survey,
   safeCsvCell,
   sampleForDeaths,
@@ -37,16 +47,15 @@ import {
   sha256Hex,
   type TableRule,
   tonight,
-  type UnitReport,
   VERSION,
 } from '../core/index.ts';
-
-type Lang = 'en' | 'fr';
+import { dicts, fmt, fmtPct, type Lang } from '../i18n/index.ts';
+import { answersFor, blockedText, readerNotes, reminderGaps, rowList, tonightLines } from './notes.ts';
 
 const HELP_EN = `Lengthboard ${VERSION} — Check a child nutrition survey while the children can still be measured again.
 
 Usage:
-  lengthboard check FILE       full analysis [--map FILE] [--table age|recorded|87|85] [--ages 6-59] [--csv OUT] [--json]
+  lengthboard check FILE       full analysis [--map FILE] [--accept G04] [--table age|recorded|87|85] [--ages 6-59] [--csv OUT] [--json]
   lengthboard tonight FILE     which team or cluster to look at first [--by team|cluster] [--until YYYY-MM-DD]
   lengthboard slip FILE        tonight's blind re-measurement list [--day DATE | --clusters 7,8] [--key OUT.csv]
   lengthboard map FILE         print the guessed column mapping as JSON (edit and pass to --map)
@@ -55,18 +64,19 @@ Usage:
   lengthboard batch FOLDER     one summary CSV row per survey file in FOLDER
 
 Options:
+  --accept G04,G07=dmy         settle a question the file raised: the message names the answers it takes
   --lang en|fr                 language for text output (default: en)
   --json                       print structured JSON
   --help, -h                   show this help
   --version, -v                print version
 
-Exit codes: 0 done · 1 unreadable file · 2 stopped (columns/units in doubt) · 64 wrong usage.
+Exit codes: 0 done · 1 unreadable file · 2 stopped (columns or units in doubt, or no child to examine) · 64 wrong usage.
 Independent project. Not made, approved or endorsed by WHO, UNICEF, the SMART Initiative or the authors of ENA.`;
 
 const HELP_FR = `Lengthboard ${VERSION} — Vérifiez une enquête nutritionnelle tant que les enfants peuvent encore être remesurés.
 
 Utilisation :
-  lengthboard check FICHIER    analyse complète [--map FICHIER] [--table age|recorded|87|85] [--ages 6-59] [--csv SORTIE] [--json]
+  lengthboard check FICHIER    analyse complète [--map FICHIER] [--accept G04] [--table age|recorded|87|85] [--ages 6-59] [--csv SORTIE] [--json]
   lengthboard tonight FICHIER  équipe ou grappe à regarder en premier [--by team|cluster] [--until AAAA-MM-JJ]
   lengthboard slip FICHIER     fiche de remesure à l'aveugle [--day DATE | --clusters 7,8] [--key SORTIE.csv]
   lengthboard map FICHIER      affiche la correspondance devinée des colonnes en JSON
@@ -74,7 +84,12 @@ Utilisation :
   lengthboard samplesize       --rate R --margin M [--deff D] [--clusters C] [--household H --under5 U --nonresponse N] [--population N (enfants, ou population totale si --under5 est indiqué)]
   lengthboard batch DOSSIER    une ligne CSV par fichier d'enquête dans DOSSIER
 
-Codes de sortie : 0 terminé · 1 fichier illisible · 2 bloqué (colonnes ou unités douteuses) · 64 erreur d'utilisation.
+Options :
+  --accept G04,G07=dmy         régler une question posée par le fichier : le message donne les réponses possibles
+  --lang en|fr                 langue du texte
+  --json                       résultat en JSON
+
+Codes de sortie : 0 terminé · 1 fichier illisible · 2 arrêt (colonnes ou unités douteuses, ou aucun enfant à examiner) · 64 erreur d'utilisation.
 Projet indépendant, ni réalisé ni approuvé par l'OMS, l'UNICEF ou l'initiative SMART.`;
 
 function parseArgs(argv: string[]): { positionals: string[]; flags: Record<string, string | boolean> } {
@@ -141,6 +156,8 @@ function parseAges(raw: string | undefined): [number, number] {
 }
 
 class UsageError extends Error {}
+/** The command makes sense but this file has nothing it could work on. */
+class NothingToExamine extends Error {}
 
 function inputBytes(filePath: string) {
   let bytes: Uint8Array;
@@ -149,21 +166,52 @@ function inputBytes(filePath: string) {
     bytes = readFileSync(filePath);
   } catch (e) {
     if (e instanceof ReadError) throw e;
-    throw new ReadError(e instanceof Error ? 'not-a-table' : 'empty');
+    throw new Error(`Cannot open ${filePath}. Check the name and the folder.`, { cause: e });
   }
   return bytes;
 }
-function loadInput(filePath: string, mapPath?: string, ages?: [number, number]) {
+
+/** Applies the answers of `--accept` in the order given. A wrong one says which answers the question takes. */
+function settle(
+  sheet: Sheet,
+  start: Mapping,
+  accept: string | undefined,
+  ages: [number, number] | undefined,
+): { mapping: Mapping; settled: GuardHit[] } {
+  let mapping = start;
+  const settled: GuardHit[] = [];
+  for (const part of (accept ?? '').split(',').filter(Boolean)) {
+    const [id = '', answer = ''] = part.trim().split('=');
+    const guard = openSheet(sheet, mapping, { ages }).guards.find((g) => g.level === 'stop' && g.id === id);
+    if (!guard) throw new UsageError(`--accept ${id}: this file does not raise that question.`);
+    const known = answersFor(guard).map((a) => a.answer);
+    if (!known.includes(answer) || !guard.repair) {
+      const takes = known.map((a) => (a ? `${id}=${a}` : id)).join(', ');
+      throw new UsageError(
+        takes ? `--accept ${id} takes: ${takes}.` : `${id} can only be settled in the file or with --map.`,
+      );
+    }
+    mapping =
+      answer === 'keep' || answer === 'missing'
+        ? applyRepair(mapping, { kind: 'confirm', id: id as GuardConfirmable })
+        : applyRepair(mapping, guard.repair, answer || undefined);
+    settled.push(guard);
+  }
+  return { mapping, settled };
+}
+
+function loadInput(filePath: string, mapPath?: string, ages?: [number, number], accept?: string) {
   const bytes = inputBytes(filePath);
   const sheets = readFile(bytes, basename(filePath));
   const fingerprint = sha256Hex(bytes);
   const sheet = sheets[0];
   if (!sheet) throw new ReadError('empty');
-  const mapping: Mapping = mapPath
+  const guessed: Mapping = mapPath
     ? (JSON.parse(readFileSync(mapPath, 'utf8')) as Mapping)
     : guessMapping(sheet);
+  const { mapping, settled } = settle(sheet, guessed, accept, ages);
   const opened = openSheet(sheet, mapping, { ages });
-  return { bytes, fingerprint, sheet, mapping, opened };
+  return { bytes, fingerprint, sheet, mapping, opened, settled };
 }
 
 function fmtNum(x: number, dp: number, lang: Lang): string {
@@ -179,9 +227,9 @@ function fmtRateCell(rate: Rate['estimate'], lang: Lang): string {
   const cnt = `${String(rate.cases).padStart(3)} ${ofWord} ${rate.n}`;
   if (rate.n < 30) return cnt;
   if (rate.cases === 0 && rate.upperIfNone !== null) {
-    return `${cnt}   ${upTo} ${fmtNum(rate.upperIfNone * 100, 1, lang)}%`;
+    return `${cnt}   ${upTo} ${fmtPct(rate.upperIfNone * 100, lang)}`;
   }
-  const pct = `${fmtNum(rate.rate * 100, 1, lang)}%`.padStart(6);
+  const pct = fmtPct(rate.rate * 100, lang).padStart(6);
   if (!rate.interval) return `${cnt}  ${pct}`;
   const lo = fmtNum(rate.interval[0] * 100, 1, lang);
   const hi = fmtNum(rate.interval[1] * 100, 1, lang);
@@ -202,23 +250,29 @@ function referral(rows: number[], lang: Lang): string {
   return `${note} ${rows.join(', ')}`;
 }
 
-function formatCheckText(file: string, fingerprint: string, survey: Survey, lang: Lang): string {
+function formatCheckText(
+  file: string,
+  fingerprint: string,
+  survey: Survey,
+  settled: readonly GuardHit[],
+  lang: Lang,
+): string {
   const lines: string[] = [];
   const clusters = new Set(survey.scored.map(clusterName).filter(Boolean)).size;
   const teams = new Set(survey.scored.map((c) => c.team).filter(Boolean)).size;
   const clusterStr =
     clusters > 0
       ? lang === 'fr'
-        ? `${clusters} grappes`
-        : `${clusters} clusters`
+        ? fmt(dicts.fr.sub.clustersN, { n: clusters })
+        : fmt(dicts.en.sub.clustersN, { n: clusters })
       : lang === 'fr'
         ? 'sans colonne grappe'
         : 'no cluster column';
   const teamStr =
     teams > 0
       ? lang === 'fr'
-        ? `${teams} équipes`
-        : `${teams} teams`
+        ? fmt(dicts.fr.sub.teamsN, { n: teams })
+        : fmt(dicts.en.sub.teamsN, { n: teams })
       : lang === 'fr'
         ? 'sans colonne équipe'
         : 'no team column';
@@ -241,7 +295,13 @@ function formatCheckText(file: string, fingerprint: string, survey: Survey, lang
 
   const bs = blindSpot(survey.limits.survey);
   const fixedSam = findRate(survey.rates, 'wasting', 'severe', 'fixed');
-  if (bs.severeImpossible || survey.urgentRows.length > 0) {
+  const notes = readerNotes(survey.opened, lang);
+  const gaps = reminderGaps(survey, survey.scored, lang);
+  if (
+    bs.severeImpossible ||
+    survey.urgentRows.length > 0 ||
+    notes.length + gaps.length + settled.length > 0
+  ) {
     lines.push('');
     lines.push(lang === 'fr' ? 'LIRE AVEC PRUDENCE' : 'READ WITH CARE');
     if (
@@ -274,6 +334,11 @@ function formatCheckText(file: string, fingerprint: string, survey: Survey, lang
       }
     }
     if (survey.urgentRows.length) lines.push(referral(survey.urgentRows, lang));
+    lines.push(...gaps.map((g) => `  ${g}`), ...notes);
+    if (settled.length > 0)
+      lines.push(
+        `  ${dicts[lang].report.repairs}${lang === 'fr' ? ' : ' : ': '}${settled.map((g) => g.id).join(', ')}`,
+      );
   }
 
   lines.push('');
@@ -381,7 +446,7 @@ function formatCheckText(file: string, fingerprint: string, survey: Survey, lang
   };
   chkLine(
     lang === 'fr' ? 'hors limites' : 'beyond the limits',
-    cFlag?.value != null ? `${fmtNum(cFlag.value, 1, lang)}%` : '—',
+    cFlag?.value != null ? fmtPct(cFlag.value, lang) : '—',
     cFlag?.points ?? null,
   );
   chkLine(
@@ -462,77 +527,49 @@ function formatCheckText(file: string, fingerprint: string, survey: Survey, lang
   const kindLabel = useTeams ? (lang === 'fr' ? 'équipes' : 'teams') : lang === 'fr' ? 'grappes' : 'clusters';
   lines.push('');
   lines.push(lang === 'fr' ? `À REGARDER EN PREMIER (${kindLabel})` : `LOOK HERE FIRST (${kindLabel})`);
-  lines.push(...formatTonightLines(units, survey, useTeams ? 'team' : 'cluster', lang));
+  lines.push(...tonightLines(units, survey.scored, useTeams ? 'team' : 'cluster', lang));
 
   return `${lines.join('\n')}\n`;
 }
 
-function formatTonightLines(
-  units: UnitReport[],
-  survey: Survey,
-  by: 'team' | 'cluster',
-  lang: Lang,
-): string[] {
-  const out: string[] = [];
-  let maybeCount = 0;
-  const prefix = by === 'team' ? (lang === 'fr' ? 'équipe' : 'team') : lang === 'fr' ? 'grappe' : 'cluster';
-
-  for (const u of units) {
-    for (const f of u.findings) {
-      if (f.level === 'maybe') maybeCount++;
-      if (f.level !== 'first') continue;
-      const own = survey.scored.filter((c) => (by === 'cluster' ? clusterName(c) : c.team) === u.unit);
-      let desc = '';
-      if (f.test === 'digitsHeight') {
-        const d = lastDigits(
-          own.map((c) => c.cm),
-          'tenth',
-        );
-        desc = d
-          ? lang === 'fr'
-            ? `tailles : ${d.endIn0or5} sur ${d.n} finissent par 0 ou 5`
-            : `heights: ${d.endIn0or5} of ${d.n} end in 0 or 5`
-          : `heights: score ${fmtNum(f.value, 1, lang)}`;
-      } else if (f.test === 'digitsWeight') {
-        desc =
-          lang === 'fr'
-            ? `poids : score des chiffres ${fmtNum(f.value, 1, lang)}`
-            : `weights: digit score ${fmtNum(f.value, 1, lang)}`;
-      } else if (f.test === 'digitsMuac') {
-        desc =
-          lang === 'fr'
-            ? `bras : score des chiffres ${fmtNum(f.value, 1, lang)}`
-            : `arm circumference: digit score ${fmtNum(f.value, 1, lang)}`;
-      } else if (f.test === 'wide') {
-        desc =
-          lang === 'fr'
-            ? `poids pour la taille très dispersé (écart-type ${fmtNum(f.value, 2, lang)}, ${f.n} enfants)`
-            : `weight-for-height is spread much wider than children usually are (SD ${fmtNum(f.value, 2, lang)}, ${f.n} children)`;
-      } else if (f.test === 'alike') {
-        desc =
-          lang === 'fr'
-            ? `mesures plus semblables que d'habitude (écart-type ${fmtNum(f.value, 2, lang)}, ${f.n} enfants)`
-            : `children are more alike than children usually are (SD ${fmtNum(f.value, 2, lang)}, ${f.n} children)`;
-      } else {
-        desc =
-          lang === 'fr'
-            ? `${Math.round(f.value)} enfants sur ${f.n} hors limites`
-            : `${Math.round(f.value)} of ${f.n} children beyond the limits`;
-      }
-      out.push(`  ${`${prefix} ${u.unit}`.padEnd(12)}${desc}`);
-    }
-  }
-  if (out.length === 0) {
-    out.push(lang === 'fr' ? '  Rien ne ressort pour le moment.' : '  Nothing stands out right now.');
-  }
-  if (maybeCount > 0) {
-    out.push(
+/** Refuses scores for a child whose measurements cannot be right, in the words a person at a keyboard needs. */
+function checkOneChild(values: Partial<Record<keyof typeof PLAIN_LIMITS, number>>, lang: Lang): void {
+  const units = { kg: 'kg', cm: 'cm', muac: 'mm' } as const;
+  for (const field of ['kg', 'cm', 'muac'] as const) {
+    const v = values[field];
+    if (v === undefined || !outsidePlain(field, v)) continue;
+    const [low, high] = PLAIN_LIMITS[field];
+    throw new UsageError(
       lang === 'fr'
-        ? `  ${maybeCount} autres signaux peuvent relever du hasard.`
-        : `  ${maybeCount} more marks could be chance.`,
+        ? `--${field} ${v} est hors de ${low}–${high} ${units[field]}. Vérifiez la valeur et l'unité.`
+        : `--${field} ${v} is outside ${low}–${high} ${units[field]}. Check the value and its unit.`,
     );
   }
-  return out;
+}
+
+const DATED: Field = 'measured';
+
+/** The children up to an evening, or an error that says why there are none. */
+function childrenUpTo(survey: Survey, until: string, dated: boolean, lang: Lang) {
+  const fr = lang === 'fr';
+  if (!dated)
+    throw new NothingToExamine(
+      fr
+        ? 'Aucune colonne de date d’enquête n’a été lue : --until et --day sont impossibles. Lancez « lengthboard map FICHIER », indiquez la colonne « measured » et ajoutez --map.'
+        : 'No survey date column was read, so --until and --day cannot work. Run "lengthboard map FILE", set the column "measured" and pass it with --map.',
+    );
+  const scope = survey.scored.filter((c) => c.measured !== null && c.measured <= until);
+  if (scope.length > 0) return scope;
+  const [first, last] = [survey.dates[0], survey.dates.at(-1)];
+  throw new NothingToExamine(
+    first
+      ? fr
+        ? `Aucun enfant mesuré jusqu'au ${until}. Le fichier va du ${first} au ${last}.`
+        : `No child was measured up to ${until}. The file covers ${first} to ${last}.`
+      : fr
+        ? 'Aucune date d’enquête lisible dans ce fichier.'
+        : 'No survey date in this file can be read.',
+  );
 }
 
 export function runCli(argv: string[]): { code: number; stdout: string; stderr: string } {
@@ -547,9 +584,9 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
   try {
     const options: Record<string, string> = {
       map: '',
-      check: 'map table ages csv',
-      tonight: 'map by until',
-      slip: 'map day clusters key',
+      check: 'map accept table ages csv',
+      tonight: 'map accept by until',
+      slip: 'map accept day clusters key',
       zscore: 'sex months cm kg muac position table oedema',
       samplesize: 'rate margin deff clusters household under5 nonresponse population deaths days',
       batch: 'table',
@@ -585,13 +622,18 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
         if (!file) throw new UsageError('check requires a FILE argument.');
         const table = parseTable(str(flags, 'table'));
         const ages = parseAges(str(flags, 'ages'));
-        const { fingerprint, opened } = loadInput(file, str(flags, 'map'), ages);
+        const { fingerprint, opened, settled } = loadInput(
+          file,
+          str(flags, 'map'),
+          ages,
+          str(flags, 'accept'),
+        );
         const survey = analyse(opened, { table });
         const csvOut = str(flags, 'csv');
         if (csvOut) writeFileSync(csvOut, childrenToCsv(survey, lang), 'utf8');
         if (asJson)
           return { code: 0, stdout: `${JSON.stringify({ fingerprint, survey }, null, 2)}\n`, stderr: '' };
-        return { code: 0, stdout: formatCheckText(file, fingerprint, survey, lang), stderr: '' };
+        return { code: 0, stdout: formatCheckText(file, fingerprint, survey, settled, lang), stderr: '' };
       }
 
       case 'tonight': {
@@ -602,22 +644,50 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
         if (byFlag && byFlag !== 'team' && byFlag !== 'cluster') {
           throw new UsageError('--by must be team or cluster.');
         }
-        const { opened } = loadInput(file, str(flags, 'map'));
+        const { opened, mapping } = loadInput(file, str(flags, 'map'), undefined, str(flags, 'accept'));
         const survey = analyse(opened, { until });
         const by: 'team' | 'cluster' =
-          byFlag === 'team' || byFlag === 'cluster' ? byFlag : survey.teams.length > 0 ? 'team' : 'cluster';
+          byFlag === 'team' || byFlag === 'cluster'
+            ? byFlag
+            : survey.scored.some((c) => c.team !== null)
+              ? 'team'
+              : 'cluster';
         const scope = until
-          ? survey.scored.filter((c) => c.measured !== null && c.measured <= until)
+          ? childrenUpTo(survey, until, mapping.columns[DATED] !== undefined, lang)
           : survey.scored;
         const units = tonight(scope, by);
         const urgent = new Set(survey.urgentRows);
         const rows = scope.filter((c) => urgent.has(c.row)).map((c) => c.row);
-        const warning = rows.length ? `${referral(rows, lang)}\n` : '';
+        const gaps = reminderGaps(survey, scope, lang);
+        const warning = [...(rows.length ? [referral(rows, lang)] : []), ...gaps]
+          .map((l) => `${l}\n`)
+          .join('');
         if (asJson) return { code: 0, stdout: `${JSON.stringify(units, null, 2)}\n`, stderr: warning };
-        const header = until ? `${basename(file)} (${until})\n` : `${basename(file)}\n`;
+        const t = dicts[lang];
+        const undated = until ? survey.scored.filter((c) => c.measured === null).map((c) => c.row) : [];
+        const lost = opened.excluded.filter((e) => e.reason !== 'blank').map((e) => e.row);
+        const lines = [
+          [
+            basename(file),
+            until
+              ? fmt(t.tonight.until, { d: until, n: scope.length })
+              : fmt(t.tonight.childrenCount, { n: scope.length }),
+            fmt(by === 'team' ? t.sub.teamsN : t.sub.clustersN, { n: units.length }),
+          ].join(' · '),
+          ...(undated.length > 0
+            ? [
+                `${fmt(lang === 'fr' ? '{n} {n|ligne|lignes} sans date lisible, non examinées.' : '{n} {n|row|rows} without a readable date, not examined.', { n: undated.length })} ${rowList(undated, lang)}`,
+              ]
+            : []),
+          ...(lost.length > 0
+            ? [
+                `${fmt(lang === 'fr' ? '{n} {n|ligne écartée|lignes écartées} (voir « check »).' : '{n} {n|row|rows} left out (see "check").', { n: lost.length })} ${rowList(lost, lang)}`,
+              ]
+            : []),
+        ];
         return {
           code: 0,
-          stdout: `${header}${warning}${formatTonightLines(units, { ...survey, scored: scope }, by, lang).join('\n')}\n`,
+          stdout: `${lines.join('\n')}\n${warning}${tonightLines(units, scope, by, lang, until).join('\n')}\n`,
           stderr: '',
         };
       }
@@ -630,14 +700,21 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
           ?.split(',')
           .map((x) => x.trim())
           .filter(Boolean);
-        const { fingerprint, opened } = loadInput(file, str(flags, 'map'));
+        const { fingerprint, opened, mapping } = loadInput(
+          file,
+          str(flags, 'map'),
+          undefined,
+          str(flags, 'accept'),
+        );
         const survey = analyse(opened);
         let scopeRows: number[];
         if (clusterFilter && clusterFilter.length > 0) {
           const set = new Set(clusterFilter);
           scopeRows = survey.scored.filter((c) => set.has(clusterName(c) ?? '')).map((c) => c.row);
         } else if (day) {
-          scopeRows = survey.scored.filter((c) => c.measured === day).map((c) => c.row);
+          scopeRows = childrenUpTo(survey, day, mapping.columns[DATED] !== undefined, lang)
+            .filter((c) => c.measured === day)
+            .map((c) => c.row);
         } else {
           const flaggedUnits = (survey.teams.length > 0 ? survey.teams : survey.clusters).filter((u) =>
             u.findings.some((f) => f.level === 'first'),
@@ -652,6 +729,12 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
             scopeRows = survey.scored.map((c) => c.row);
           }
         }
+        if (scopeRows.length === 0)
+          throw new NothingToExamine(
+            lang === 'fr'
+              ? 'Aucun enfant ne correspond à cette date ou à ces grappes.'
+              : 'No child matches that day or those clusters.',
+          );
         const dayNum = day ? Number(day.replace(/-/g, '')) : 0;
         const seed = seedFrom(fingerprint) ^ dayNum;
         const result = remeasureSlip(
@@ -673,14 +756,28 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
           lang === 'fr'
             ? 'Mesurez à nouveau ces enfants. Écrivez ce que vous lisez.'
             : 'Measure these children again. Write what you read.',
-          'line,cluster,team,label,row,sex,months',
+          'line,cluster,team,household,child,row,sex,months',
           ...result.slip.map((r, i) =>
-            [i + 1, r.cluster ?? '', r.team ?? '', r.label ?? '', r.row, r.sex ?? '', r.months ?? '']
+            [
+              i + 1,
+              r.cluster ?? '',
+              r.team ?? '',
+              r.household ?? '',
+              r.label ?? '',
+              r.row,
+              r.sex ?? '',
+              r.months === null ? '' : r.months.toFixed(1),
+            ]
               .map((v) => safeCsvCell(String(v), ','))
               .join(','),
           ),
         ];
-        return { code: 0, stdout: `${lines.join('\n')}\n`, stderr: '' };
+        const nameless = result.slip.every((r) => r.household === null && r.label === null);
+        return {
+          code: 0,
+          stdout: `${lines.join('\n')}\n`,
+          stderr: nameless ? `${dicts[lang].slip.noId}\n` : '',
+        };
       }
 
       case 'zscore': {
@@ -701,6 +798,7 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
           throw new UsageError('Use --position lying or standing.');
         if (months !== undefined && (months < 0 || months >= 60))
           throw new UsageError('Choose an age below 60 months.');
+        checkOneChild({ kg, cm, muac }, lang);
         const position = posRaw === 'lying' || posRaw === 'standing' ? posRaw : null;
         const table = parseTable(str(flags, 'table'));
         const scored = scoreChild(
@@ -715,14 +813,42 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
           }),
           { table },
         );
-        if (asJson) return { code: 0, stdout: `${JSON.stringify(scored, null, 2)}\n`, stderr: '' };
+        const limits = fixedLimits();
+        const line = (name: string, index: IndexKey) => {
+          const odd = beyond(scored.z[index], index, limits)
+            ? lang === 'fr'
+              ? '   au-delà des limites OMS : sans doute une erreur de mesure, d’âge ou de saisie'
+              : '   beyond the WHO limits: probably an error in a measurement, the age or the typing'
+            : '';
+          return `${`${name}:`.padEnd(9)}${scored.z[index] ?? '—'}${odd}`;
+        };
+        const refer =
+          scored.oedema ||
+          (scored.muacMm !== null && scored.muacMm < 115 && (scored.months === null || scored.months >= 6)) ||
+          (scored.z.whz !== null && scored.z.whz < -3);
+        const words = [
+          ...(refer
+            ? [
+                lang === 'fr'
+                  ? 'Vérifiez sans délai l’orientation de cet enfant selon le protocole local (PB < 115 mm à 6–59 mois, poids-pour-taille < −3 ou œdèmes bilatéraux).'
+                  : 'Check this child’s referral urgently under local protocols (MUAC < 115 mm at 6–59 months, weight-for-height < −3 or bilateral oedema).',
+              ]
+            : []),
+          lang === 'fr'
+            ? 'Un score n’est pas un diagnostic, et l’absence d’alerte ne veut pas dire que l’enfant va bien.'
+            : 'A score is not a diagnosis, and no warning here does not mean the child is well.',
+        ];
+        if (asJson)
+          return { code: 0, stdout: `${JSON.stringify(scored, null, 2)}\n`, stderr: `${words.join('\n')}\n` };
         const out = [
           `cm_used: ${scored.cmUsed ?? '—'}`,
-          `haz:     ${scored.z.haz ?? '—'}`,
-          `waz:     ${scored.z.waz ?? '—'}`,
-          `whz:     ${scored.z.whz ?? '—'}`,
-          `bmiz:    ${scored.z.bmiz ?? '—'}`,
-          `muacz:   ${scored.z.muacz ?? '—'}`,
+          line('haz', 'haz'),
+          line('waz', 'waz'),
+          line('whz', 'whz'),
+          line('bmiz', 'bmiz'),
+          line('muacz', 'muacz'),
+          '',
+          ...words,
         ];
         return { code: 0, stdout: `${out.join('\n')}\n`, stderr: '' };
       }
@@ -796,7 +922,9 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
         const entries = readdirSync(folder)
           .filter((f) => /\.(csv|tsv|xlsx|xlsm)$/i.test(f))
           .sort();
-        const out = ['file,status,children,wasting_survey_pct,wasting_fixed_pct,points,band,guards'];
+        const out = [
+          'file,status,children,wasting_survey_pct,wasting_fixed_pct,points,band,guards_with_rows',
+        ];
         for (const entry of entries) {
           const full = join(folder, entry);
           const filename = safeCsvCell(entry, ',');
@@ -806,7 +934,7 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
             if (opened.blocked) {
               const ids = opened.guards
                 .filter((g) => g.level === 'stop')
-                .map((g) => g.id)
+                .map((g) => (g.count > 0 ? `${g.id}:${g.count}` : g.id))
                 .join('+');
               out.push(`${filename},blocked,${opened.children.length},,,,,${ids}`);
               continue;
@@ -823,11 +951,13 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
                 wf && wf.n >= 30 ? (wf.rate * 100).toFixed(1) : '',
                 s.checks.total ?? '',
                 s.checks.band ?? '',
-                '',
+                // Notes too: "ok" beside an empty column would hide 146 readings that did not count.
+                opened.guards.map((g) => (g.count > 0 ? `${g.id}:${g.count}` : g.id)).join('+'),
               ].join(','),
             );
           } catch (e) {
-            out.push(`${filename},error,,,,,,${e instanceof Error ? e.message.replace(/,/g, ';') : 'error'}`);
+            const why = e instanceof ReadError ? dicts[lang].mapping.readErrors[e.problem] : String(e);
+            out.push(`${filename},error,,,,,,${safeCsvCell(why, ',')}`);
           }
         }
         return { code: 0, stdout: `${out.join('\n')}\n`, stderr: '' };
@@ -837,22 +967,13 @@ export function runCli(argv: string[]): { code: number; stdout: string; stderr: 
         throw new UsageError(`Unknown command "${cmd}". Run "lengthboard --help".`);
     }
   } catch (err) {
-    if (err instanceof UsageError || err instanceof PlanError) {
-      return { code: 64, stdout: '', stderr: `${err.message}\n` };
-    }
-    if (err instanceof BlockedError) {
-      return {
-        code: 2,
-        stdout: '',
-        stderr:
-          lang === 'fr'
-            ? `Bloqué : les colonnes ou unités sont douteuses (${err.guardIds.join(', ')}).\n`
-            : `Stopped: columns or units are in doubt (${err.guardIds.join(', ')}).\n`,
-      };
-    }
-    if (err instanceof ReadError) {
-      return { code: 1, stdout: '', stderr: `${err.message}\n` };
-    }
+    if (err instanceof PlanError)
+      return { code: 64, stdout: '', stderr: `${dicts[lang].planner.errors[err.problem]}\n` };
+    if (err instanceof UsageError) return { code: 64, stdout: '', stderr: `${err.message}\n` };
+    if (err instanceof NothingToExamine) return { code: 2, stdout: '', stderr: `${err.message}\n` };
+    if (err instanceof BlockedError) return { code: 2, stdout: '', stderr: blockedText(err.guards, lang) };
+    if (err instanceof ReadError)
+      return { code: 1, stdout: '', stderr: `${dicts[lang].mapping.readErrors[err.problem]}\n` };
     return { code: 1, stdout: '', stderr: `${err instanceof Error ? err.message : String(err)}\n` };
   }
 }

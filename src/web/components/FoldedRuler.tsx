@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { chanceBand, lastDigit } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../i18n/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../../i18n/index.ts';
 
 export interface FoldedItem {
   row: number;

@@ -15,7 +15,7 @@ import {
   severityClass,
   type TableRule,
 } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../i18n/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../../i18n/index.ts';
 
 interface RatesSectionProps {
   survey: Survey;

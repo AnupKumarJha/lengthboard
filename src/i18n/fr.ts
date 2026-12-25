@@ -17,6 +17,14 @@ export const fr: Dict = {
     rates: 'Taux',
     report: 'Rapport',
   },
+  docTitle: {
+    tool: 'Lengthboard : vérifier une enquête nutritionnelle ce soir',
+    planner: "Combien d'enfants mesurer · Lengthboard",
+    method: 'Méthode et limites · Lengthboard',
+    proof: 'Preuve · Lengthboard',
+    notFound: 'Page introuvable · Lengthboard',
+  },
+  newTab: "s'ouvre dans un nouvel onglet, votre enquête reste ouverte ici",
   pages: {
     tool: 'Outil',
     planner: 'Échantillon',
@@ -34,11 +42,13 @@ export const fr: Dict = {
   sub: {
     kabul: '873 enfants à Kaboul, Afghanistan. Avec une lecture exacte, ce serait environ une sur cinq.',
     custom: '{name} · {n} enfants · {clusters} · {teams}{dates}',
-    clustersN: '{n} grappes',
+    clustersN: '{n} {n|grappe|grappes}',
     noClusters: 'sans colonne grappe',
-    teamsN: '{n} équipes',
+    teamsN: '{n} {n|équipe|équipes}',
     noTeams: 'sans colonne équipe',
-    leftOut: '{n} lignes écartées',
+    leftOut:
+      '{n} {n|ligne écartée|lignes écartées}, {m} {m|valeur comptée comme manquante|valeurs comptées comme manquantes} : voir lesquelles',
+    leftOutTitle: 'Lignes écartées et valeurs comptées comme manquantes',
     oneMark: 'Un trait = {k} enfants',
   },
   ruler: {
@@ -100,15 +110,16 @@ export const fr: Dict = {
     months: '{m} mois',
     unknownAge: 'âge inconnu',
     showResults: 'Voir les résultats',
-    settleFirst: "Réglez d'abord {n} points",
-    stopTitle: '{n} points à régler avant tout résultat',
+    settleFirst: "Réglez d'abord {n} {n|point|points}",
+    stopTitle: '{n} {n|point|points} à régler avant tout résultat',
     notesTitle: 'Notes sur ce fichier',
     weightingHint: 'Une colonne de pondération a été repérée ({col}). Cochez pour la prendre en compte.',
     fields: {
       cluster: 'Grappe',
       team: 'Équipe',
       measured: "Date d'enquête",
-      child: 'Numéro enfant ou ménage',
+      household: 'Numéro de ménage',
+      child: "Numéro d'enfant",
       sex: 'Sexe',
       born: 'Date de naissance',
       months: 'Âge (mois)',
@@ -123,7 +134,10 @@ export const fr: Dict = {
     repairs: {
       scaleCm100: 'Multiplier les tailles par 100 (mètres en cm)',
       scaleCm01: 'Diviser les tailles par 10 (mm en cm)',
-      scaleCmMixed: 'Multiplier ces {n} tailles par 100',
+      scaleCmMixed: 'Multiplier {n} {n|taille|tailles} par 100',
+      scaleKgMixed: 'Diviser {n} {n|poids|poids} par 1000',
+      scaleMuacMixed: 'Multiplier {n} {n|mesure de PB|mesures de PB} par 10',
+      countMissing: '{n|La|Les} compter comme {n|manquante|manquantes}',
       scaleKg001: 'Diviser les poids par 1000 (grammes en kg)',
       swapKgCm: 'Inverser poids et taille',
       swapSex: 'Inverser garçons et filles',
@@ -138,18 +152,26 @@ export const fr: Dict = {
       muacCm: 'Centimètres (cm)',
       scaleYears: 'Multiplier les années par 12 (poids-taille seulement)',
       scaleDays: 'Diviser les jours par 30,4375',
-      leaveOutDup: 'Écarter les {n} doublons possibles',
+      leaveOutDup: 'Écarter {n} {n|doublon possible|doublons possibles}',
       keepDup: 'Garder toutes les lignes',
       confirmG17: "J'ai vérifié, les colonnes sont bonnes",
     },
     guards: {
       G01: 'Colonnes introuvables (sexe, et poids + taille ou périmètre brachial). Indiquez-les ci-dessous.',
+      G01oedema: 'Certains codes d’œdème sont inconnus. Utilisez oui ou non, o ou n, 1 ou 0.',
+      G01nobody: 'Aucun enfant à analyser. Vérifiez les âges et les colonnes choisies.',
       G02metres: 'Les tailles semblent en mètres : la médiane est {median}. Les convertir en centimètres ?',
       G02mm: 'Les tailles semblent en millimètres : la médiane est {median}. Les convertir en centimètres ?',
-      G02mixed: '{count} tailles semblent en mètres, les autres en centimètres.',
+      G02mixed: '{count} {count|taille semble|tailles semblent} en mètres, les autres en centimètres.',
       G03grams: 'Les poids semblent en grammes : la médiane est {median}. Diviser par 1000 ?',
+      G03mixed: '{count} poids {count|semble|semblent} en grammes, les autres en kilogrammes.',
       G03swapped: 'Poids (médiane {medianKg}) et taille (médiane {medianCm}) semblent inversés.',
       G04: 'La médiane du périmètre brachial est {median}. Est-il en millimètres ou en centimètres ?',
+      G04note: 'Périmètre brachial lu en {unit} et affiché en mm.',
+      G04mixed:
+        '{count} {count|mesure de PB semble|mesures de PB semblent} en centimètres, les autres en millimètres. Un enfant sous 115 mm pourrait passer inaperçu.',
+      G05many: 'Plus de deux codes pour le sexe. Vérifiez la colonne et corrigez les codes dans le fichier.',
+      G05one: 'Que signifie le code « {a} » ?',
       G05a: 'Quel code veut dire garçon : « {a} » ou « {b} » ?',
       G05b: 'Garçons et filles sont peut-être inversés. Les scores collent mieux dans l’autre sens.',
       G06years:
@@ -160,14 +182,25 @@ export const fr: Dict = {
       G07serial: 'Les dates ressemblent à des numéros de jours Excel. Les convertir ?',
       G07gap:
         'Les dates et les âges saisis diffèrent de {medianMonths} mois en médiane. Vérifiez les colonnes.',
+      G07single: "Pour {count} {count|ligne|lignes}, les dates et l'âge saisi diffèrent de plus d'un mois.",
       G08: "Lignes de titre ou d'unités ignorées au-dessus des données (en-tête ligne {headerRow}).",
-      G09: 'Les virgules décimales ont été lues comme décimales sur {count} lignes.',
+      G09: 'Les virgules décimales ont été lues comme décimales sur {count} {count|ligne|lignes}.',
       G10: '« {sample} » : un peu plus de un, ou plus de mille ?',
-      G11: '{count} lignes vides ignorées.',
-      G12: 'Les lignes {a} et {b} ont les mêmes sexe, âge, poids et taille ({count} doublons possibles, conservés).',
+      G11: '{count} {count|ligne vide ignorée|lignes vides ignorées}.',
+      G12: 'Les lignes {a} et {b} ont les mêmes sexe, âge, poids et taille ({count} {count|doublon possible, conservé|doublons possibles, conservés}).',
       G13: 'Pour {percent} % des lignes, le sexe, l’âge, le poids et la taille correspondent à une ligne précédente. Vérifiez les fiches avant toute suppression.',
-      G14: '{count} lignes avaient une valeur hors limites simples ou un code manquant (99,9 cm est conservé).',
+      G14: 'Dans {count} {count|ligne|lignes}, une valeur est hors des limites simples (0,5–60 kg, 35–150 cm, 50–350 mm) ou un code comme 999. Elle compte comme manquante.',
+      G14stop:
+        '{count} valeurs sur {of} ({field}) sont hors des limites simples, par exemple « {sample} ». Une unité ou une colonne est peut-être fausse.',
+      G19: 'Dans {count} {count|ligne|lignes}, un nombre ou une date est illisible, par exemple {field} « {sample} ». Il compte comme manquant.',
+      G19stop:
+        '{count} valeurs sur {of} ({field}) sont illisibles, par exemple « {sample} ». Corrigez-les dans le fichier, ou continuez sans elles.',
+      G20: "Aucune colonne d'œdèmes : les cas d'œdème ne sont comptés ni dans les taux ni dans l'alerte d'orientation.",
+      G20near:
+        "Aucune colonne d'œdèmes n'a été lue. Est-ce « {near} » ? Tant que vous ne l'indiquez pas, les cas d'œdème ne sont comptés ni dans les taux ni dans l'alerte d'orientation.",
       G15: 'Aucune colonne grappe. Les intervalles supposent un tirage aléatoire simple et sont trop étroits pour des grappes.',
+      G15gaps:
+        'Grappe ou strate manquante dans {count} {count|ligne|lignes}. Complétez-la et rouvrez le fichier.',
       G16: 'Le même numéro de grappe (par ex. « {sample} ») apparaît dans deux strates ; elles sont traitées séparément.',
       G17: '{percent} % des enfants ont un score impossible ({index}). Une colonne ou une unité est sans doute fausse.',
       G18rows: 'Plus de 50 000 lignes. Exportez uniquement les lignes de l’enquête.',
@@ -185,9 +218,14 @@ export const fr: Dict = {
   },
   tonight: {
     title: 'Ce soir',
-    ill: 'Vérifiez sans délai les orientations pour {n} dossiers avec un PB inférieur à 115 mm ou des œdèmes bilatéraux prenant le godet. Vérifiez l’âge et suivez le protocole local. Le seuil de PB concerne les 6–59 mois. Ce contrôle ne pose pas de diagnostic et ne couvre pas tous les critères d’orientation.',
+    ill: 'Vérifiez sans délai les orientations pour {n} {n|dossier|dossiers} avec un PB inférieur à 115 mm ou des œdèmes bilatéraux prenant le godet. Vérifiez l’âge et suivez le protocole local. Le seuil de PB concerne les 6–59 mois. Ce contrôle ne pose pas de diagnostic et ne couvre pas tous les critères d’orientation.',
+    illArm:
+      'Vérifiez sans délai les orientations pour {n} {n|dossier|dossiers} avec un PB inférieur à 115 mm. Vérifiez l’âge et suivez le protocole local. Le seuil de PB concerne les 6–59 mois. Ce contrôle ne pose pas de diagnostic et ne couvre pas tous les critères d’orientation.',
+    armLost:
+      '{n} {n|mesure de PB inutilisable|mesures de PB inutilisables} : cette alerte ne dit rien de {n|cet enfant|ces enfants}. Regardez {n|la fiche|les fiches} papier ce soir.',
+    noOedema: "Aucune colonne d'œdèmes : cette alerte ne sait pas quels enfants ont des œdèmes.",
     illRows: 'Lignes : {rows}',
-    until: "Jusqu'au {d} : {n} enfants",
+    until: "Du premier jour jusqu'au {d} : {n} {n|enfant|enfants}",
     eveningLabel: 'Date du soir sur la règle',
     teams: 'Équipes',
     clusters: 'Grappes',
@@ -200,10 +238,22 @@ export const fr: Dict = {
     first: 'À regarder en premier',
     maybe: 'Peut-être le hasard',
     quiet: 'Rien ne ressort',
-    few: "Encore trop peu d'enfants",
-    childrenCount: '{n} enfants',
+    few: "Encore trop peu d'enfants pour juger",
+    fewWhy: 'Sous {min} enfants, vous voyez le simple décompte, sans verdict.',
+    fewHeight:
+      '{k} {k|taille|tailles} sur {n} {k|se termine|se terminent} par 0 ou 5 ; le hasard en donne environ {e}.',
+    fewArm:
+      '{k} {k|mesure|mesures} de PB sur {n} {k|se termine|se terminent} par 0 ou 5 ; le hasard en donne environ {e}.',
+    since: 'Compté depuis le premier jour ({d}).',
+    evening05: 'Ce soir seulement : {k} sur {n}.',
+    eveningBetter:
+      "Ce n'est pas plus que le hasard. L'habitude a peut-être déjà changé ; le signal reste car il compte tous les jours écoulés.",
+    eveningFlags: 'Ce soir seulement : {k} sur {n} hors limites.',
+    eveningN: 'Ce soir seulement : {n} {n|enfant|enfants}, trop peu pour juger la dispersion.',
+    eveningNone: "Cette équipe n'a mesuré personne ce jour-là.",
+    childrenCount: '{n} {n|enfant|enfants}',
     meanNote:
-      'Moyenne P/T {m} (les équipes visitent des endroits différents, des moyennes différentes sont normales).',
+      'Moyenne PTZ {m} (les équipes visitent des endroits différents, des moyennes différentes sont normales).',
     odds: 'Dans les simulations avec six équipes sans erreur ajoutée, un signal peut relever du hasard dans 32 à 64 % des soirées. Un contrôle est prioritaire dans 3 à 4 % des soirées.',
     cannotSeeTitle: 'Ce que cette vue ne peut pas voir',
     cannotSee:
@@ -212,10 +262,15 @@ export const fr: Dict = {
     findings: {
       digitsHeight:
         '{k} tailles sur {n} se terminent par 0 ou 5. Le hasard en donne environ {e}. Regardez la toise, puis mesurez deux enfants ensemble.',
+      digitsHeightOther:
+        "{k} tailles sur {n} se terminent par 0 ou 5 et le hasard en donne environ {e} : ce n'est donc pas un arrondi à 0 ou 5. {digits} Observez la lecture de la toise.",
+      oftenDigits:
+        '{m|Le chiffre|Les chiffres} {list} {m|revient|reviennent} trop souvent en dernière position.',
+      rareDigits: '{m|Le chiffre|Les chiffres} {list} {m|revient|reviennent} trop rarement.',
       digitsWeight:
-        "Certains derniers chiffres du poids reviennent bien trop souvent (score {v}). Pesez un objet connu, puis lisez l'écran ensemble.",
+        "Les derniers chiffres du poids sont inégaux (score {v}). {digits} Pesez un objet connu, puis lisez l'écran ensemble.",
       digitsMuac:
-        'Certains derniers chiffres du bras reviennent bien trop souvent (score {v}). Regardez d’abord le ruban et sa fenêtre.',
+        'Les derniers chiffres du PB sont inégaux (score {v}). {digits} Regardez d’abord le ruban et sa fenêtre.',
       flags: '{k} enfants sur {n} sont hors limites. Comparez ces lignes aux fiches papier, puis remesurez.',
       wide: 'Le poids pour la taille varie bien plus que d’habitude chez des enfants (écart-type {v}). Vérifiez le zéro de la balance, la toise et la façon d’établir les âges.',
       alike:
@@ -230,12 +285,16 @@ export const fr: Dict = {
     keyCaveat:
       'Les erreurs réelles sont plus complexes que de simples fautes de frappe ; « pas clair » signifie que plusieurs mesures peuvent être en cause. Ne devinez jamais une valeur corrigée.',
     printSlip: 'Imprimer la fiche et le corrigé',
+    clustersLegend: 'Grappes à inclure, mesurées le {d}',
+    clustersLegendAll: 'Grappes à inclure',
+    noId: "Sans numéro de ménage ni d'enfant, l'équipe ne pourra pas retrouver ces enfants. Rouvrez l'enquête et indiquez la colonne qui le contient.",
     seed: 'Graine : {seed}',
     cols: {
       line: 'N°',
       cluster: 'Grappe',
       team: 'Équipe',
-      id: 'ID',
+      household: 'Ménage',
+      id: 'Enfant',
       row: 'Ligne',
       sex: 'Sexe',
       months: 'Mois',
@@ -279,6 +338,8 @@ export const fr: Dict = {
     },
     usualCause: 'Cause habituelle',
     checkNext: 'À vérifier ensuite',
+    scaleLabel: 'points',
+    scaleP: 'valeur p',
     sdOver12: 'Émaciation calculée avec dispersion 1,0 (non comptée) : {p} %',
     bands: {
       excellent: 'excellent',
@@ -360,6 +421,7 @@ export const fr: Dict = {
     all: 'Global',
     moderate: 'Modéré',
     severe: 'Sévère',
+    acronyms: { all: 'MAG', moderate: 'MAM', severe: 'MAS' },
     surveyRule: "limites autour de la moyenne de l'enquête",
     fixedRule: 'limites fixes',
     showLinear: "Afficher l'ancien intervalle linéaire (peut passer sous zéro)",
@@ -402,7 +464,8 @@ export const fr: Dict = {
     csvFlagged: 'Lignes à vérifier (CSV)',
     jsonAll: 'Tous les résultats (JSON)',
     fingerprint: "Empreinte SHA-256 du fichier d'entrée",
-    exclusions: 'Lignes écartées',
+    exclusions: 'Lignes écartées et valeurs comptées comme manquantes',
+    blankRows: '{n} {n|ligne vide|lignes vides}',
     repairs: 'Corrections de colonnes et confirmations',
     notForClinic:
       'Ne pas utiliser pour diagnostiquer ou traiter un enfant, pour des enfants de 60 mois ou plus, des adultes, ou la gestion du personnel.',
@@ -446,6 +509,8 @@ export const fr: Dict = {
       'clusters-too-few': 'Une enquête en grappes nécessite au moins 2 grappes.',
       'deff-not-positive': "L'effet de grappe doit être supérieur à zéro.",
       'deff-below-one': 'Un effet de grappe inférieur à 1 est inhabituel.',
+      'deff-very-high': 'Un effet de grappe supérieur à 5 est rare. Vouliez-vous une décimale, comme 1,6 ?',
+      'not-a-number': 'Une case est vide ou ne contient pas un nombre. Écrivez 1,6 ou 1.6.',
       'population-not-positive': 'La population doit être supérieure à zéro.',
       'days-not-positive': 'La période de rappel doit être supérieure à zéro.',
       'household-outside': 'Vérifiez la taille du ménage, la part des moins de 5 ans et le taux de refus.',
@@ -453,6 +518,9 @@ export const fr: Dict = {
   },
   proof: {
     title: 'Preuve',
+    colSet: 'Jeu',
+    colComparison: 'Comparaison',
+    colResult: 'Résultat enregistré',
     subtitle:
       'Exécutez les 114 contrôles sur des valeurs publiées dans votre navigateur. La suite de tests exécute la même liste.',
     runBtn: 'Lancer les 114 contrôles',
@@ -472,8 +540,9 @@ export const fr: Dict = {
       'Exécutées sur la machine du mainteneur car certains fichiers ne peuvent pas être republiés sous licence libre ou nécessitent R en WebAssembly.',
     thinTitle: 'Où les preuves sont minces',
     englishNote:
-      'Les intitulés détaillés des 114 contrôles ci-dessous sont en anglais afin de citer exactement les sources publiées.',
+      'Chaque groupe est résumé en français. La phrase propre à chacun des 114 contrôles reste en anglais, comme les sources publiées.',
   },
+  index: { haz: 'TAZ', waz: 'PAZ', whz: 'PTZ', bmiz: 'IMCZ', muacz: 'PBZ' },
   footer: {
     independent:
       "Projet indépendant, ni réalisé ni approuvé par l'OMS, l'UNICEF, l'initiative SMART ou les auteurs d'ENA.",

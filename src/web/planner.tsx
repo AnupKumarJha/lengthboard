@@ -18,9 +18,9 @@ import {
   sampleForDeaths,
   sampleForRate,
 } from '../core/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, type Lang, loadLang, saveLang } from '../i18n/index.ts';
 import { Footer } from './components/Footer.tsx';
 import { Header } from './components/Header.tsx';
-import { dicts, fmt, fmtInt, fmtNum, type Lang, loadLang, saveLang } from './i18n/index.ts';
 
 type Tab = 'rate' | 'camp' | 'deaths' | 'households';
 

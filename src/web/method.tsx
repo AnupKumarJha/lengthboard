@@ -6,9 +6,9 @@ import './styles/fonts.ts';
 import './styles/board.css';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { type Lang, loadLang, saveLang } from '../i18n/index.ts';
 import { Footer } from './components/Footer.tsx';
 import { Header } from './components/Header.tsx';
-import { type Lang, loadLang, saveLang } from './i18n/index.ts';
 
 function MethodPage() {
   const [lang, setLang] = useState<Lang>(loadLang);
