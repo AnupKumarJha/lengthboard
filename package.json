@@ -52,7 +52,7 @@
     "simulate": "node scripts/simulate.mjs",
     "build": "npm run build:lib && npm run build:site",
     "build:lib": "node scripts/build-lib.mjs",
-    "build:site": "vite build && node scripts/service-worker.mjs",
+    "build:site": "vite build && node scripts/notices.mjs && node scripts/service-worker.mjs",
     "verify": "npm run lint && npm run types && npm run test && npm run build && node scripts/test-bin.mjs && npm run proof",
     "prepare": "node scripts/build-lib.mjs --quiet",
     "pack": "node scripts/pack-tables.mjs && node scripts/pack-data.mjs",
