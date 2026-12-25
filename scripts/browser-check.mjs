@@ -96,7 +96,7 @@ try {
     assert.match(await ten.innerText(), /not rounding to 0 or 5|pas un arrondi à 0 ou 5/);
     // With a user's own file open, the marks on the experiment ruler still say whose they are.
     const marks = page.locator('.marks-source');
-    assert.match(await marks.innerText(), /not from this survey|pas de cette enquête/);
+    assert.match(await marks.innerText(), /not your teams|pas les vôtres/);
     assert.equal(await marks.locator('a').getAttribute('href'), 'https://doi.org/10.1093/cdn/nzaa139');
     // On paper narrower than the window, every count of the digit ruler stays on the page.
     await page.emulateMedia({ media: 'print' });
@@ -163,7 +163,9 @@ try {
     assert.match(await page.locator('main').innerText(), /1[.,]6\s?\?/);
     await page.goto(new URL('method', root).href);
     assert(await page.locator('main a[href="https://doi.org/10.1093/cdn/nzaa139"]').isVisible());
-    for (const at of ['planner', 'method', '404', 'proof']) {
+    // The 404 page is not kept for offline use.
+    await ctx.setOffline(false);
+    for (const at of ['404', 'planner', 'method', 'proof']) {
       await page.goto(new URL(at, root).href);
       assert(await page.locator(toSource).isVisible(), `no link to the source code on ${at}`);
     }

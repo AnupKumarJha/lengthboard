@@ -44,7 +44,7 @@ describe('the marks on the experiment ruler', () => {
         expect(label).toContain(`${fmtNum(cm, lang, 2)} cm`);
         expect(label).toMatch(/study|étude/);
       }
-      expect(marksNote).toMatch(/not from this survey|pas de cette enquête/);
+      expect(marksNote).toMatch(/not your teams|pas les vôtres/);
       expect(marksSource).toMatch(/^Moss et al\. 2020/);
     }
   });

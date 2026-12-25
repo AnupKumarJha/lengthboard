@@ -76,7 +76,7 @@ export const fr: Dict = {
     marksBest: "0,06 cm équipe la plus précise de l'étude",
     marksAvg: "0,59 cm moyenne de l'étude",
     marksWorst: "2,98 cm équipe la moins précise de l'étude",
-    marksNote: 'Ces trois repères viennent de 21 équipes en formation en Éthiopie, pas de cette enquête :',
+    marksNote: 'Repères : 21 équipes en formation en Éthiopie, pas les vôtres.',
     marksSource: 'Moss et al. 2020, tableau 2',
     fade: "L'accumulation s'efface aussi. L'erreur aléatoire masque l'arrondi ; elle ne le corrige pas.",
     back: 'Revenir aux tailles notées',
@@ -558,7 +558,7 @@ export const fr: Dict = {
     links: {
       source: 'Code source',
       licence: 'Licence',
-      provenance: 'Comment il a été fait',
+      provenance: 'Comment il a été fait (en anglais)',
       limits: 'Limites (en anglais)',
       wrongResult: 'Signaler un résultat faux',
     },

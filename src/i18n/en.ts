@@ -73,7 +73,7 @@ export const en = {
     marksBest: '0.06 cm most precise team in the study',
     marksAvg: '0.59 cm study average',
     marksWorst: '2.98 cm least precise team in the study',
-    marksNote: 'These three marks come from 21 teams of trainees in Ethiopia, not from this survey:',
+    marksNote: 'Marks: 21 teams of trainees in Ethiopia, not your teams.',
     marksSource: 'Moss et al. 2020, Table 2',
     fade: 'The pile-up fades too. Random error hides rounding; it does not repair it.',
     back: 'Back to the recorded heights',
