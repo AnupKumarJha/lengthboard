@@ -487,6 +487,15 @@ label.check-opt input[type="checkbox"] {
 .mobile-references {
   display: none;
 }
+.marks-source {
+  margin-block: 4px 0;
+  max-width: 75ch;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.source-link {
+  white-space: nowrap;
+}
 @media (max-width: 699px) {
   .ruler-references {
     display: none;
@@ -899,6 +908,21 @@ body:has(dialog[open]) {
 .site-footer p {
   margin: 4px 0;
   max-width: 72ch;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 /* Planner 2-column layout on desktop */

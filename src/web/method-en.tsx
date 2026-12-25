@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { SimulationTable } from './components/SimulationTable.tsx';
+import { LINKS, TRAINING_STUDY } from './sources.ts';
 
 /** Same sections and same numbers as method-fr.tsx. Change both together. */
 export function MethodEn() {
@@ -113,12 +114,40 @@ export function MethodEn() {
         Check the age and your national protocol.
       </p>
 
-      <h2>8. Offline use and privacy</h2>
+      <h2>8. The measuring-error experiment and its three marks</h2>
+      <p>
+        Moving the foot-piece adds invented random error to the heights and works out wasting again. The
+        recorded survey is never changed. The number on the ruler is the standard deviation of that error.
+      </p>
+      <p>
+        The marks at 0.06, 0.59 and 2.98 cm show what teams have done elsewhere. They are the smallest, the
+        average and the largest error between observers (technical error of measurement, length or height)
+        among 21 teams of trainees in Ethiopia, each measuring 16 children:{' '}
+        <a href={TRAINING_STUDY.url} target="_blank" rel="noopener noreferrer">
+          Moss et al. 2020, Table 2
+        </a>
+        . They say nothing about your teams. Only a repeat measurement can show the error of a team.
+      </p>
+
+      <h2>9. Offline use and privacy</h2>
       <p>
         Your file is read in this tab and nowhere else. No child leaves your device, and nothing is stored but
         your language and your choice of columns. That is also why closing the tab closes the survey. Before
         fieldwork, open the site once with a connection, switch the connection off and reload. Clearing the
         browser&apos;s storage removes the offline copy.
+      </p>
+
+      <h2>10. Source code and licence</h2>
+      <p>
+        Everything that runs here can be read, changed and passed on under GPL version 3:{' '}
+        <a href={LINKS.source} target="_blank" rel="noopener noreferrer">
+          source code
+        </a>{' '}
+        and{' '}
+        <a href={LINKS.licence} target="_blank" rel="noopener noreferrer">
+          licence text
+        </a>
+        .
       </p>
     </>
   );

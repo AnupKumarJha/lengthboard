@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { SimulationTable } from './components/SimulationTable.tsx';
+import { LINKS, TRAINING_STUDY } from './sources.ts';
 
 /** Same sections and same numbers as method-en.tsx. Change both together. */
 export function MethodFr() {
@@ -117,12 +118,40 @@ export function MethodFr() {
         Vérifiez l’âge et votre protocole national.
       </p>
 
-      <h2>8. Hors ligne et confidentialité</h2>
+      <h2>8. L’expérience sur l’erreur de mesure et ses trois repères</h2>
+      <p>
+        Déplacer la pièce mobile ajoute aux tailles une erreur aléatoire inventée et recalcule l’émaciation.
+        L’enquête enregistrée ne change jamais. Le nombre lu sur la règle est l’écart-type de cette erreur.
+      </p>
+      <p>
+        Les repères à 0,06, 0,59 et 2,98 cm montrent ce que des équipes ont fait ailleurs. Ce sont la plus
+        petite erreur entre observateurs (erreur technique de mesure, taille couchée ou debout), la moyenne et
+        la plus grande parmi 21 équipes en formation en Éthiopie, chacune mesurant 16 enfants&nbsp;:{' '}
+        <a href={TRAINING_STUDY.url} target="_blank" rel="noopener noreferrer">
+          Moss et al. 2020, tableau 2
+        </a>
+        . Ils ne disent rien de vos équipes. Seule une seconde mesure peut montrer l’erreur d’une équipe.
+      </p>
+
+      <h2>9. Hors ligne et confidentialité</h2>
       <p>
         Votre fichier est lu dans cet onglet et nulle part ailleurs. Aucun enfant ne quitte votre appareil, et
         rien n’est gardé sauf la langue et vos choix de colonnes. C’est aussi pourquoi fermer l’onglet ferme
         l’enquête. Avant le terrain, ouvrez le site une fois avec une connexion, coupez-la et rechargez la
         page. Vider le stockage du navigateur supprime la copie hors ligne.
+      </p>
+
+      <h2>10. Code source et licence</h2>
+      <p>
+        Tout ce qui s’exécute ici peut être lu, modifié et transmis sous la licence GPL version 3&nbsp;:{' '}
+        <a href={LINKS.source} target="_blank" rel="noopener noreferrer">
+          code source
+        </a>{' '}
+        et{' '}
+        <a href={LINKS.licence} target="_blank" rel="noopener noreferrer">
+          texte de la licence
+        </a>
+        .
       </p>
     </>
   );

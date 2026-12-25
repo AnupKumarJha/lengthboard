@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './',
+  // The site conveys GPL code, so a copy of the licence travels with it and is kept for offline use.
+  plugins: [
+    {
+      name: 'licence-text',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'licence.txt', source: readFileSync('LICENSE', 'utf8') });
+      },
+    },
+  ],
   build: {
     target: 'es2022',
     assetsInlineLimit: 0,

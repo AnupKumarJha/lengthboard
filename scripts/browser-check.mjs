@@ -17,6 +17,13 @@ try {
     await ctx.setOffline(true);
     await page.reload();
     await page.waitForSelector('#rates');
+    // The licence travels with the site, and every page leads to the source code.
+    assert.match(
+      await page.evaluate(() => fetch('./licence.txt').then((r) => r.text())),
+      /GNU GENERAL PUBLIC/,
+    );
+    const toSource = '.site-footer a[href="https://github.com/AnupKumarJha/lengthboard"]';
+    assert(await page.locator(toSource).isVisible());
     if (width === 360) await page.getByText('FR', { exact: true }).press('Enter');
     if (width === 1280) {
       await page.locator('.folded-board button').nth(0).focus();
@@ -87,6 +94,10 @@ try {
     const ten = page.locator('#tonight .edge-row').filter({ hasText: /(Team|Équipe) 10/ });
     await ten.waitFor();
     assert.match(await ten.innerText(), /not rounding to 0 or 5|pas un arrondi à 0 ou 5/);
+    // With a user's own file open, the marks on the experiment ruler still say whose they are.
+    const marks = page.locator('.marks-source');
+    assert.match(await marks.innerText(), /not from this survey|pas de cette enquête/);
+    assert.equal(await marks.locator('a').getAttribute('href'), 'https://doi.org/10.1093/cdn/nzaa139');
     // On paper narrower than the window, every count of the digit ruler stays on the page.
     await page.emulateMedia({ media: 'print' });
     await page.setViewportSize({ width: 500, height: 1000 });
@@ -99,6 +110,23 @@ try {
     assert.deepEqual(outside, []);
     await page.setViewportSize({ width, height: 780 });
     await page.emulateMedia({ media: 'screen' });
+    await open();
+    await page
+      .locator('dialog button')
+      .filter({ hasText: /District G/ })
+      .press('Enter');
+    // Team 1 measured 23 children on the first day and nobody on 10 December: the sentence names the second date.
+    const evening = page.locator('#tonight input[type=range]');
+    await evening.waitFor();
+    for (let day = Number(await evening.getAttribute('max')); day > 0; day--) {
+      await evening.fill(String(day));
+      if (/10 Dec 2023|10\/12\/2023/.test((await evening.getAttribute('aria-valuetext')) ?? '')) break;
+    }
+    const one = page.locator('#tonight .edge-row').filter({ has: page.getByText(/^(Team|Équipe) 1$/) });
+    assert.match(
+      await one.first().innerText(),
+      /measured nobody on 10 Dec 2023|n'a mesuré personne le 10\/12\/2023/,
+    );
     await open();
     await page.locator('dialog button').filter({ hasText: /1.191/ }).press('Enter');
     const range = page.locator('#tonight input[type=range]');
@@ -133,7 +161,12 @@ try {
     assert.match(await page.locator('main').innerText(), /\b785\b/);
     await page.locator('#p-deff').fill('16');
     assert.match(await page.locator('main').innerText(), /1[.,]6\s?\?/);
-    await page.goto(new URL('proof', root).href);
+    await page.goto(new URL('method', root).href);
+    assert(await page.locator('main a[href="https://doi.org/10.1093/cdn/nzaa139"]').isVisible());
+    for (const at of ['planner', 'method', '404', 'proof']) {
+      await page.goto(new URL(at, root).href);
+      assert(await page.locator(toSource).isVisible(), `no link to the source code on ${at}`);
+    }
     await page.waitForFunction(() => !!document.documentElement.dataset.proof);
     const summary = await page.evaluate(() => JSON.parse(document.documentElement.dataset.proof));
     assert.equal(summary.fail, 0);

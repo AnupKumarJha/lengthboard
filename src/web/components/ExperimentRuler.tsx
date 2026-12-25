@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { dicts, fmt, fmtNum, type Lang } from '../../i18n/index.ts';
+import { TRAINING_STUDY } from '../sources.ts';
 
 interface ExperimentRulerProps {
   errorCm: number;
@@ -81,10 +82,9 @@ export function ExperimentRuler({
     }
   }
 
-  // Named marks from Moss et al. 2020 Table 2 (0.06, 0.59, 2.98 cm) placed cleanly without overlap
-  const mark06 = headW + 0.06 * cmPx;
-  const mark59 = headW + 0.59 * cmPx;
-  const mark298 = headW + 2.98 * cmPx;
+  const mark06 = headW + TRAINING_STUDY.least * cmPx;
+  const mark59 = headW + TRAINING_STUDY.mean * cmPx;
+  const mark298 = headW + TRAINING_STUDY.most * cmPx;
 
   return (
     <section class="exp-strip no-print" aria-label={t.exp.label}>
@@ -145,6 +145,12 @@ export function ExperimentRuler({
       <div class="mobile-references">
         {t.exp.marksBest} · {t.exp.marksAvg} · {t.exp.marksWorst}
       </div>
+      <p class="marks-source">
+        {t.exp.marksNote}{' '}
+        <a class="source-link" href={TRAINING_STUDY.url} target="_blank" rel="noopener noreferrer">
+          {t.exp.marksSource}
+        </a>
+      </p>
       <div class="exp-rates">
         <div class="rate-figure">
           <strong>

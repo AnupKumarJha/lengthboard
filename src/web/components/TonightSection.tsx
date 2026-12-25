@@ -5,13 +5,10 @@
  */
 import { useMemo, useState } from 'preact/hooks';
 import {
-  beyond,
   clusterName,
   digitStory,
   FEWEST_IN_UNIT,
-  lastDigits,
   remeasureSlip,
-  type Scored,
   type Survey,
   seedFrom,
   surveyLimits,
@@ -20,6 +17,7 @@ import {
   type UnitReport,
 } from '../../core/index.ts';
 import { dicts, fmt, fmtDate, fmtInt, fmtNum, fmtRead, type Lang } from '../../i18n/index.ts';
+import { describeEvening, readDigits } from '../evening.ts';
 
 interface TonightSectionProps {
   survey: Survey;
@@ -96,13 +94,6 @@ function MiniSpreadStrip({
     </svg>
   );
 }
-
-/** The readings a digit test looked at. */
-const readDigits = (f: UnitFinding, children: readonly Scored[]) =>
-  lastDigits(
-    children.map((c) => (f.test === 'digitsHeight' ? c.cm : f.test === 'digitsWeight' ? c.kg : c.muacMm)),
-    f.test === 'digitsMuac' ? 'whole' : 'tenth',
-  );
 
 export function TonightSection({
   survey,
@@ -220,27 +211,17 @@ export function TonightSection({
   const listDigits = (digits: readonly number[]) =>
     new Intl.ListFormat(lang, { type: 'conjunction' }).format(digits.map(String));
 
-  /** The evening on its own. The mark counts every day so far, and would otherwise hide that a team has improved. */
-  const describeEvening = (f: UnitFinding, own: readonly Scored[]): string | null => {
-    if (!untilDate || dayIdx === 0) return null;
-    const evening = own.filter((c) => c.measured === untilDate);
-    if (evening.length === 0) return t.tonight.eveningNone;
-    if (f.test === 'flags') {
-      const known = evening.filter((c) => c.z.whz !== null);
-      const out = known.filter((c) => beyond(c.z.whz, 'whz', limitsSoFar)).length;
-      return fmt(t.tonight.eveningFlags, { k: out, n: known.length });
-    }
-    if (f.test === 'wide' || f.test === 'alike') return fmt(t.tonight.eveningN, { n: evening.length });
-    const all = readDigits(f, own);
-    const d = readDigits(f, evening);
-    if (!all || !d || !digitStory(all).roundsTo0or5) return null;
-    const said = fmt(t.tonight.evening05, { k: d.endIn0or5, n: d.n });
-    return d.endIn0or5 <= d.n / 5 ? `${said} ${t.tonight.eveningBetter}` : said;
-  };
-
   const describeFinding = (f: UnitFinding, u: UnitReport) => {
     const own = soFarChildren.filter((c) => (activeBy === 'team' ? c.team : clusterName(c)) === u.unit);
-    const evening = describeEvening(f, own);
+    const evening = untilDate
+      ? describeEvening(f, own, {
+          by: activeBy,
+          firstDay: survey.dates[0] ?? untilDate,
+          chosen: untilDate,
+          limits: limitsSoFar,
+          lang,
+        })
+      : null;
     if (f.test === 'digitsHeight' || f.test === 'digitsWeight' || f.test === 'digitsMuac') {
       const d = readDigits(f, own);
       if (!d) return { text: '', evening, chart: null };
@@ -434,10 +415,9 @@ export function TonightSection({
                     return (
                       <div key={f.test} style={{ marginBlock: '8px 10px' }}>
                         <p style={{ margin: '0 0 4px', maxWidth: '64ch' }}>{info.text}</p>
-                        {info.evening && (i === 0 || info.evening !== t.tonight.eveningNone) && (
+                        {info.evening && (i === 0 || !info.evening.nobody) && (
                           <p class="evening-line">
-                            {fmt(t.tonight.since, { d: fmtDate(survey.dates[0] ?? '', lang) })}{' '}
-                            <strong>{info.evening}</strong>
+                            {info.evening.since} <strong>{info.evening.text}</strong>
                           </p>
                         )}
                         {info.chart}
