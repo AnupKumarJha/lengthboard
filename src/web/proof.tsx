@@ -64,9 +64,13 @@ function ProofPage() {
           ? t.proof.verdicts.error
           : t.proof.verdicts.fail;
 
-  /** Numbers with a decimal comma in French; words and yes/no as they are. */
+  /** Numbers with a decimal comma in French, and yes or no instead of true or false. */
   const show = (v: unknown): string =>
-    typeof v === 'number' && lang === 'fr' ? String(v).replace('.', ',') : String(v);
+    lang === 'fr' && typeof v === 'number'
+      ? String(v).replace('.', ',')
+      : typeof v === 'boolean'
+        ? ({ en: ['no', 'yes'], fr: ['non', 'oui'] }[lang][Number(v)] ?? '')
+        : String(v);
   const colon = lang === 'fr' ? '\u00a0:' : ':';
 
   const grouped = groups.map((g) => ({
