@@ -14,7 +14,7 @@ The exact same list (`src/proof/checks.ts`) runs in `npm test`, in `npm run proo
 | Limits, points and severity bands      |      19 |      19 |       0 |     0 | `nipnTK` (`flag.ex01`); SMART guide pp. 6, 8–9, 17–18, 23; de Onis et al. 2019 Table 1        |
 | Severe among all wasted                |      12 |      12 |       0 |     0 | SMART guide p. 25, Table 2                                                                    |
 | Rates, cluster intervals and quantiles |      14 |      14 |       0 |     0 | `mwana` (`wfhz.01`); WebR `survey` (200 surveys × 3 domains); NIST Handbook                   |
-| Sample size planner                    |       8 |       8 |       0 |     0 | ENA Manual Annex 3, answers to exercises 2.2–2.4 (p. 66) & Annex 2                                   |
+| Sample size planner                    |       8 |       8 |       0 |     0 | ENA Manual Annex 3, answers to exercises 2.2–2.4 (p. 66) & Annex 2                            |
 | **Total**                              | **114** | **113** |   **1** | **0** |                                                                                               |
 
 ### Explained difference (`c02`)
@@ -71,14 +71,14 @@ Two lists of one-line changes were made to a scratch copy, one at a time, to see
 
 **Against the test suite** (`npm test`), 26 changes. In an earlier round ten such changes passed unnoticed: the 115 mm cut-off, the 7.5% and p 0.01 point limits, the 15-point band, the stunting limit of 30%, the zero-case bound, the 10,000-child limit, the swapped-sex threshold, the range for centimetre arm readings, and `tonight --until` running backwards. `tests/thresholds.test.ts` now holds both sides of every such edge, and `tests/reader.test.ts` the files behind each reader fault. All 26 are now caught:
 
-| Where | Changed line |
-| --- | --- |
-| Rates | `z < -2` to `<= -2`; MUAC `< 115` to `<= 115` in the rate and in the referral list; stunting limit 30 to 40; cluster factor `k / (k - 1)` removed; zero-case bound 0.025 to 0.05 |
-| Points | flagged 7.5% to 10%; band 15 to 16; clumping 0.01 to 0.02 |
-| Tonight | adjusted p 0.05 to 0.5; plain p 0.05 to 0.1; fewest children 20 to 5; "rounds to 0 or 5" always true |
-| Guards | swapped sexes 0.5 to 5; duplicates 5% to 50%; impossible scores 20% to 25%; lost cells 5% to 10% and three to one; cm range of arm readings 8 to 12 and mixed-unit range 35 to 14; grams from 500 to 9,000; highest weight 60 to 120 kg |
-| Scores and planner | nine-month condition to six; small population 10,000 to 1,000 |
-| Command line | `--until` reversed; `zscore` referral at 115 to 110 mm |
+| Where              | Changed line                                                                                                                                                                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rates              | `z < -2` to `<= -2`; MUAC `< 115` to `<= 115` in the rate and in the referral list; stunting limit 30 to 40; cluster factor `k / (k - 1)` removed; zero-case bound 0.025 to 0.05                                                        |
+| Points             | flagged 7.5% to 10%; band 15 to 16; clumping 0.01 to 0.02                                                                                                                                                                               |
+| Tonight            | adjusted p 0.05 to 0.5; plain p 0.05 to 0.1; fewest children 20 to 5; "rounds to 0 or 5" always true                                                                                                                                    |
+| Guards             | swapped sexes 0.5 to 5; duplicates 5% to 50%; impossible scores 20% to 25%; lost cells 5% to 10% and three to one; cm range of arm readings 8 to 12 and mixed-unit range 35 to 14; grams from 500 to 9,000; highest weight 60 to 120 kg |
+| Scores and planner | nine-month condition to six; small population 10,000 to 1,000                                                                                                                                                                           |
+| Command line       | `--until` reversed; `zscore` referral at 115 to 110 mm                                                                                                                                                                                  |
 
 ## 6. Browser regression test
 
