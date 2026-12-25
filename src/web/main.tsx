@@ -19,10 +19,11 @@ import {
   prepareExperiment,
   readText,
   seedFrom,
+  setAside,
   sha256Hex,
   type TableRule,
 } from '../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang, loadLang, saveLang } from '../i18n/index.ts';
+import { dicts, fmt, fmtDate, fmtInt, fmtPct, type Lang, loadLang, saveLang } from '../i18n/index.ts';
 import { ChecksSection } from './components/ChecksSection.tsx';
 import { ExperimentRuler } from './components/ExperimentRuler.tsx';
 import { type FoldedItem, FoldedRuler } from './components/FoldedRuler.tsx';
@@ -32,6 +33,7 @@ import { Header } from './components/Header.tsx';
 import { type LoadedSurvey, OpenSurveySheet } from './components/OpenSurveySheet.tsx';
 import { RatesSection } from './components/RatesSection.tsx';
 import { ReportSection } from './components/ReportSection.tsx';
+import { SetAsideList } from './components/SetAsideList.tsx';
 import { TonightSection } from './components/TonightSection.tsx';
 
 async function loadKabulExample(): Promise<LoadedSurvey> {
@@ -84,13 +86,28 @@ function App() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [droppedFile, setDroppedFile] = useState<{ name: string; bytes: Uint8Array } | null>(null);
   const [showLeftOut, setShowLeftOut] = useState(false);
+  const [title, setTitle] = useState('');
+  /** The user's own file, which exists nowhere but in this tab. */
+  const [ownFile, setOwnFile] = useState(false);
 
   const t = dicts[lang];
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.title = dicts[lang].docTitle.tool;
     saveLang(lang);
   }, [lang]);
+
+  // The browser shows its own words; the handler only asks for the question. Nothing is stored, so nothing can come back.
+  useEffect(() => {
+    if (!ownFile) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = dicts[lang].leave;
+    };
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [ownFile, lang]);
 
   useEffect(() => {
     void loadKabulExample().then(setLoaded);
@@ -152,6 +169,8 @@ function App() {
   const handleLoadExample = (which: 'kabul' | 'districtG' | 'twoDistricts') => {
     setErrorCm(0);
     setTableRule('age');
+    setTitle('');
+    setOwnFile(false);
     if (which === 'kabul') void loadKabulExample().then(setLoaded);
     else if (which === 'districtG') void loadDistrictExample(true).then(setLoaded);
     else void loadDistrictExample(false).then(setLoaded);
@@ -224,13 +243,15 @@ function App() {
     return t.headline.none;
   })();
 
+  const asideRows = survey.opened.excluded.filter((e) => e.reason !== 'blank').length;
+  const asideCells = setAside(survey.opened, lang).length - asideRows;
   const clusterCount = new Set(survey.scored.map(clusterName).filter(Boolean)).size;
   const teamCount = new Set(survey.scored.map((c) => c.team).filter(Boolean)).size;
   const dateSpan =
     survey.dates.length > 1
-      ? ` · ${survey.dates[0]} – ${survey.dates[survey.dates.length - 1]}`
+      ? ` · ${fmtDate(survey.dates[0] ?? '', lang)} – ${fmtDate(survey.dates.at(-1) ?? '', lang)}`
       : survey.dates.length === 1
-        ? ` · ${survey.dates[0]}`
+        ? ` · ${fmtDate(survey.dates[0] ?? '', lang)}`
         : '';
 
   const enoughForRates = (['survey', 'fixed'] as const).every(
@@ -254,6 +275,7 @@ function App() {
         lang={lang}
         current="tool"
         onToggleLang={() => setLang((l) => (l === 'en' ? 'fr' : 'en'))}
+        keepTab={ownFile}
         onOpenSurvey={() => {
           setDroppedFile(null);
           setSheetOpen(true);
@@ -283,22 +305,32 @@ function App() {
           </nav>
 
           <div class="print-only summary-sheet">
-            <h2>
-              {loaded.name} · {t.rates.wasting}
-            </h2>
-            {(['survey', 'fixed'] as const).map((rule) => {
-              const est = findRate(survey.rates, 'wasting', 'all', rule);
-              return (
-                <p key={rule}>
-                  {rule === 'survey' ? t.rates.surveyRule : t.rates.fixedRule} —{' '}
-                  {est
-                    ? est.n < 30
+            <h1>{title || loaded.name}</h1>
+            <p>
+              {[
+                ...(title ? [loaded.name] : []),
+                fmt(t.tonight.childrenCount, { n: fmtInt(survey.scored.length, lang) }),
+                ...(clusterCount > 0 ? [fmt(t.sub.clustersN, { n: clusterCount })] : []),
+                ...(teamCount > 0 ? [fmt(t.sub.teamsN, { n: teamCount })] : []),
+              ].join(' · ')}
+              {dateSpan}
+            </p>
+            <p>
+              <strong>
+                {t.rates.wasting}, {t.rates.acronyms.all}
+              </strong>{' '}
+              {(['survey', 'fixed'] as const)
+                .map((rule) => {
+                  const est = findRate(survey.rates, 'wasting', 'all', rule);
+                  const value = !est
+                    ? '—'
+                    : est.n < 30
                       ? fmt(t.rates.countsOnly, { cases: est.cases, n: est.n })
-                      : `${fmtNum(est.rate * 100, lang, 1)}%`
-                    : '—'}
-                </p>
-              );
-            })}
+                      : fmtPct(est.rate * 100, lang);
+                  return `${value} (${rule === 'survey' ? t.rates.surveyRule : t.rates.fixedRule})`;
+                })
+                .join(' · ')}
+            </p>
             <p>{t.report.notForClinic}</p>
           </div>
           <section id="ruler" style={{ scrollMarginTop: '56px' }}>
@@ -317,41 +349,22 @@ function App() {
                       dates: dateSpan,
                     })}
               </p>
-              {survey.opened.excluded.length > 0 && (
+              {asideRows + asideCells > 0 && (
                 <div class="sub-actions no-print">
                   <button
                     type="button"
                     class="btn btn-ghost btn-small"
-                    style={{ paddingInline: 0 }}
+                    style={{ paddingInline: 0, textAlign: 'start' }}
+                    aria-expanded={showLeftOut}
                     onClick={() => setShowLeftOut((s) => !s)}
                   >
-                    {fmt(t.sub.leftOut, { n: survey.opened.excluded.length })}
+                    {fmt(t.sub.leftOut, { n: asideRows, m: asideCells })}
                   </button>
                 </div>
               )}
-              {showLeftOut && survey.opened.excluded.length > 0 && (
-                <div
-                  class="table-scroll"
-                  // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable table must be keyboard-focusable
-                  tabIndex={0}
-                  style={{ marginBlockStart: '8px', maxHeight: '220px', overflowY: 'auto' }}
-                >
-                  <table class="data-table">
-                    <thead>
-                      <tr>
-                        <th>{t.slip.cols.row}</th>
-                        <th>{t.slip.cols.reason}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {survey.opened.excluded.slice(0, 100).map((ex) => (
-                        <tr key={ex.row}>
-                          <td class="num">{ex.row}</td>
-                          <td>{ex.reason}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {showLeftOut && (
+                <div class="no-print">
+                  <SetAsideList opened={survey.opened} lang={lang} />
                 </div>
               )}
             </div>
@@ -395,6 +408,8 @@ function App() {
             fileName={loaded.name}
             fingerprint={loaded.fingerprint}
             repairsLog={loaded.repairsLog}
+            title={title}
+            onTitle={setTitle}
             lang={lang}
             onBeforePrint={() => {
               delete document.body.dataset.slip;
@@ -414,6 +429,8 @@ function App() {
             setErrorCm(0);
             setTableRule('age');
             setShowLeftOut(false);
+            setTitle('');
+            setOwnFile(true);
             setDroppedFile(null);
             setLoaded(next);
             window.scrollTo(0, 0);

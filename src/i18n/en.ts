@@ -22,6 +22,7 @@ export const en = {
     proof: 'Proof · Lengthboard',
     notFound: 'Page not found · Lengthboard',
   },
+  leave: 'Your survey is only open in this tab. If you leave, it has to be opened again.',
   newTab: 'opens in a new tab, so your survey stays open here',
   pages: {
     tool: 'Tool',
@@ -328,8 +329,8 @@ export const en = {
     },
     usualCause: 'Usual cause',
     checkNext: 'Check next',
-    scaleLabel: 'points',
-    scaleP: 'p value',
+    scaleNote:
+      'On each scale, the number in a box is the points it gives, and the outlined box gives none. The limits stand underneath; the black pointer is this survey. For the balance of boys and girls, of ages, and for cases per cluster, the scale shows the p value.',
     sdOver12: 'Calculated wasting with spread 1.0 (not counted): {p}%',
     bands: {
       excellent: 'excellent',

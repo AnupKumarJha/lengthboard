@@ -15,7 +15,8 @@ import {
   severityClass,
   type TableRule,
 } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../../i18n/index.ts';
+import { guardText } from '../../i18n/guard-text.ts';
+import { dicts, fmt, fmtInt, fmtNum, fmtPct, type Lang } from '../../i18n/index.ts';
 
 interface RatesSectionProps {
   survey: Survey;
@@ -46,8 +47,11 @@ function CaliperBar({
           100 * (e.upperIfNone ?? 0),
         ],
   );
-  maxPct = Math.max(maxPct, Math.ceil(Math.max(...edges) / 5) * 5);
-  const minPct = showLinear ? Math.floor(Math.min(-5, ...edges) / 5) * 5 : 0;
+  // Whole steps of 5, 10 or 20, so that the marks under the scale are numbers a person can read between.
+  const top = Math.max(maxPct, ...edges);
+  const step = [5, 10].find((s) => top / s <= 6) ?? 20;
+  maxPct = Math.ceil(top / step) * step;
+  const minPct = showLinear ? Math.floor(Math.min(-step, ...edges) / step) * step : 0;
   const span = maxPct - minPct;
   const xOf = (pct: number) => 12 + ((Math.max(minPct, Math.min(maxPct, pct)) - minPct) / span) * 296;
   const zeroX = xOf(0);
@@ -81,7 +85,7 @@ function CaliperBar({
     );
   };
 
-  const ticks = [0, Math.round(maxPct / 4), Math.round(maxPct / 2), Math.round((3 * maxPct) / 4), maxPct];
+  const ticks = Array.from({ length: Math.round(span / step) + 1 }, (_, i) => minPct + i * step);
 
   return (
     <svg
@@ -104,7 +108,7 @@ function CaliperBar({
         <g key={tk}>
           <line x1={xOf(tk)} x2={xOf(tk)} y1={24} y2={30} stroke="var(--ink-2)" stroke-width={1} />
           <text x={xOf(tk)} y={41} text-anchor="middle" font-size={11} fill="var(--ink-2)" class="num">
-            {fmtInt(tk, lang)}%
+            {fmtPct(tk, lang, 0)}
           </text>
         </g>
       ))}
@@ -262,14 +266,14 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
         rough: false,
       };
     }
-    const pct = `${fmtNum(est.rate * 100, lang, 1)}%`;
+    const pct = fmtPct(est.rate * 100, lang);
     const rng = showLinear ? est.linear : est.interval;
     const toWord = lang === 'fr' ? 'à' : 'to';
     const ofWord = lang === 'fr' ? 'sur' : 'of';
     const negative = Boolean(showLinear && rng && rng[0] < 0);
     const rough = Boolean(rng) && est.df > 0 && est.df < 10;
     const rngTxt = rng
-      ? ` (${fmtNum(rng[0] * 100, lang, 1)} ${toWord} ${fmtNum(rng[1] * 100, lang, 1)}%)`
+      ? ` (${fmtNum(rng[0] * 100, lang, 1)} ${toWord} ${fmtPct(rng[1] * 100, lang)})`
       : est.df < 1
         ? t.rates.noDf
         : '';
@@ -324,9 +328,9 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
               ? 'position'
               : 'recorded'
             : `${rule} cm`;
-      const a = v.survey != null ? `${fmtNum(v.survey * 100, lang, 1)}%` : '—';
-      const b = v.fixed != null ? `${fmtNum(v.fixed * 100, lang, 1)}%` : '—';
-      return `${name}: ${a} / ${b}`;
+      const a = v.survey != null ? fmtPct(v.survey * 100, lang) : '—';
+      const b = v.fixed != null ? fmtPct(v.fixed * 100, lang) : '—';
+      return `${name}${lang === 'fr' ? '\u00a0:' : ':'} ${a} / ${b}`;
     })
     .join(' · ');
 
@@ -341,18 +345,18 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
             {fmt(t.rates.blind, {
               low: fmtNum(survey.limits.survey.low.whz, lang, 2),
               n: fixedSam.cases,
-              p:
-                fixedSam.n >= 30
-                  ? lang === 'fr'
-                    ? ` (${fmtNum(fixedSam.rate * 100, lang, 1)} %)`
-                    : ` (${fmtNum(fixedSam.rate * 100, lang, 1)}%)`
-                  : '',
+              p: fixedSam.n >= 30 ? ` (${fmtPct(fixedSam.rate * 100, lang)})` : '',
             })}
           </strong>
         </div>
       )}
 
       <p>{t.report.notForClinic}</p>
+      {survey.opened.guards.some((g) => g.id === 'G20') && (
+        <p class="notice-bar">
+          {guardText({ id: 'G20', level: 'note', rows: [], count: 0, repair: null, facts: {} }, lang)}
+        </p>
+      )}
       {!hasClusters && <p style={{ fontSize: '15px', color: 'var(--ink-2)' }}>{t.rates.srsNote}</p>}
 
       <div
@@ -377,7 +381,7 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
         {hasWhz && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <label for="table-rule-sel" style={{ fontSize: '15px', color: 'var(--ink-2)' }}>
-              {t.rates.tableLine}:
+              {t.rates.tableLine}
             </label>
             <select
               id="table-rule-sel"
@@ -418,6 +422,10 @@ export function RatesSection({ survey, lang, tableRule, onTableRuleChange }: Rat
                   <div key={sev.key} class="edge-row">
                     <div class="edge-left" style={{ fontWeight: sev.key === 'all' ? 600 : 400 }}>
                       {sev.label}
+                      {/* Global, moderate and severe acute malnutrition: the names used in survey reports. */}
+                      {(grp.key === 'wasting' || grp.key === 'wastingArm') && (
+                        <div class="acronym">{t.rates.acronyms[sev.key]}</div>
+                      )}
                     </div>
                     <div class="edge-right">
                       {((estS && estS.n >= 30) || (estF && estF.n >= 30)) && (

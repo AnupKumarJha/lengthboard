@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { chanceBand, lastDigit } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../../i18n/index.ts';
+import { dicts, fmt, fmtInt, fmtPct, type Lang } from '../../i18n/index.ts';
 
 export interface FoldedItem {
   row: number;
@@ -377,7 +377,7 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
                 <tr key={d}>
                   <td class="num">{d}</td>
                   <td class="num-cell num">{fmtInt(c, lang)}</td>
-                  <td class="num-cell num">{fmtNum(data.n > 0 ? (100 * c) / data.n : 0, lang, 1)}%</td>
+                  <td class="num-cell num">{fmtPct(data.n > 0 ? (100 * c) / data.n : 0, lang)}</td>
                 </tr>
               ))}
             </tbody>

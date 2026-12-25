@@ -6,7 +6,6 @@
 import { useState } from 'preact/hooks';
 import {
   beyond,
-  type CheckKey,
   type CheckResult,
   casesPerCluster,
   expectedAges,
@@ -16,38 +15,12 @@ import {
   type Survey,
   within,
 } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../../i18n/index.ts';
+import { dicts, fmt, fmtInt, fmtNum, fmtPct, type Lang } from '../../i18n/index.ts';
+import { BandScale } from './BandScale.tsx';
 
 interface ChecksSectionProps {
   survey: Survey;
   lang: Lang;
-}
-
-function FlatLimitRuler({
-  value,
-  marks,
-  min,
-  max,
-}: {
-  value: number;
-  marks: number[];
-  min: number;
-  max: number;
-}) {
-  const xOf = (v: number) => 8 + ((Math.max(min, Math.min(max, v)) - min) / (max - min)) * 244;
-  return (
-    <svg
-      viewBox="0 0 260 28"
-      style={{ display: 'block', width: '100%', maxWidth: '280px', height: 'auto', marginBlock: '4px' }}
-      aria-hidden="true"
-    >
-      <rect x={8} y={10} width={244} height={8} fill="var(--panel)" />
-      {marks.map((m) => (
-        <line key={m} x1={xOf(m)} x2={xOf(m)} y1={4} y2={24} stroke="var(--control)" stroke-width={1.5} />
-      ))}
-      <line x1={xOf(value)} x2={xOf(value)} y1={2} y2={26} stroke="var(--ink)" stroke-width={3} />
-    </svg>
-  );
 }
 
 export function ChecksSection({ survey, lang }: ChecksSectionProps) {
@@ -61,26 +34,18 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
     return init;
   });
 
+  const colon = lang === 'fr' ? '\u00a0:' : ':';
   const toggle = (k: string) => setOpenKeys((prev) => ({ ...prev, [k]: !prev[k] }));
 
   const formatValue = (r: CheckResult): string => {
     if (r.notRun) return `${t.checks.notRun} (${t.checks.notRunReasons[r.notRun]})`;
-    if (r.key === 'flagged' && r.value !== null) return `${fmtNum(r.value, lang, 1)}%`;
+    if (r.key === 'flagged' && r.value !== null) return fmtPct(r.value, lang);
     if ((r.key === 'sexRatio' || r.key === 'ageRatio') && r.counts) {
       return `${r.counts[0]} : ${r.counts[1]} (p ${r.p !== null ? fmtNum(r.p, lang, 3) : '—'})`;
     }
     if (r.key.startsWith('digits') && r.value !== null) return `${Math.round(r.value)}`;
     if (r.key === 'clumping' && r.p !== null) return `p ${fmtNum(r.p, lang, 3)}`;
     return r.value !== null ? fmtNum(r.value, lang, 2) : '—';
-  };
-
-  const limitMarks = (k: CheckKey): { min: number; max: number; marks: number[] } => {
-    if (k === 'flagged') return { min: 0, max: 12, marks: [2.5, 5, 7.5] };
-    if (k.startsWith('digits')) return { min: 0, max: 30, marks: [7, 12, 20] };
-    if (k === 'spread') return { min: 0.7, max: 1.4, marks: [0.8, 0.85, 0.9, 1.1, 1.15, 1.2] };
-    if (k === 'skew' || k === 'kurtosis')
-      return { min: -1, max: 1, marks: [-0.6, -0.4, -0.2, 0.2, 0.4, 0.6] };
-    return { min: 0, max: 1, marks: [0.001, 0.05, 0.1] };
   };
 
   const renderCheckVisual = (r: CheckResult) => {
@@ -238,11 +203,11 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
         {/* Column 1: Ten checks with points */}
         <div class={tab === 'plain' ? 'checks-col-hidden' : undefined}>
           <h3>{t.checks.withPoints}</h3>
+          <p class="check-meta">{t.checks.scaleNote}</p>
           <div class="edge-list">
             {survey.checks.results.map((r, i) => {
               const copy = t.checks.items[r.key];
               const isOpen = Boolean(openKeys[r.key]);
-              const lim = limitMarks(r.key);
               const valForRuler =
                 r.key === 'sexRatio' || r.key === 'ageRatio' || r.key === 'clumping' ? r.p : r.value;
               return (
@@ -265,17 +230,25 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
                         {formatValue(r)}
                       </span>
                     </button>
-                    {valForRuler !== null && (
-                      <FlatLimitRuler value={valForRuler} marks={lim.marks} min={lim.min} max={lim.max} />
+                    {valForRuler !== null && r.points !== null && (
+                      <BandScale check={r.key} value={valForRuler} points={r.points} lang={lang} />
                     )}
                     {isOpen && (
                       <div style={{ paddingBlock: '4px 8px' }}>
                         {renderCheckVisual(r)}
                         <p class="check-meta">
-                          <strong>{t.checks.usualCause}:</strong> {copy.cause}
+                          <strong>
+                            {t.checks.usualCause}
+                            {colon}
+                          </strong>{' '}
+                          {copy.cause}
                         </p>
                         <p class="check-meta">
-                          <strong>{t.checks.checkNext}:</strong> {copy.next}
+                          <strong>
+                            {t.checks.checkNext}
+                            {colon}
+                          </strong>{' '}
+                          {copy.next}
                         </p>
                       </div>
                     )}
@@ -320,7 +293,7 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
                   {survey.plain.missing
                     .map(
                       (m) =>
-                        `${t.mapping.fields[m.field === 'age' ? 'months' : m.field]}: ${fmtNum(m.percent, lang, 1)}%`,
+                        `${t.mapping.fields[m.field === 'age' ? 'months' : m.field]}${colon} ${fmtPct(m.percent, lang)}`,
                     )
                     .join(' · ')}
                 </div>
@@ -344,7 +317,9 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
               <div class="edge-right">
                 <strong>{t.checks.plain.ages}</strong>
                 <div class="check-meta num">
-                  {survey.plain.ages.map((a) => `${a.band}m: ${a.n}`).join(' · ')}
+                  {survey.plain.ages
+                    .map((a) => `${a.band}${lang === 'fr' ? ' mois' : 'm'}${colon} ${a.n}`)
+                    .join(' · ')}
                 </div>
               </div>
             </div>
@@ -354,10 +329,10 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
               <div class="edge-right">
                 <strong>{t.checks.plain.digits}</strong>
                 <div class="check-meta num">
-                  kg: {survey.plain.digits.kg ? fmtNum(survey.plain.digits.kg.score, lang, 1) : '—'} · cm:{' '}
-                  {survey.plain.digits.cm ? fmtNum(survey.plain.digits.cm.score, lang, 1) : '—'} ·{' '}
-                  {lang === 'fr' ? 'PB' : 'MUAC'}:{' '}
-                  {survey.plain.digits.muac ? fmtNum(survey.plain.digits.muac.score, lang, 1) : '—'}
+                  kg{colon} {survey.plain.digits.kg ? fmtNum(survey.plain.digits.kg.score, lang, 1) : '—'} ·
+                  cm{colon} {survey.plain.digits.cm ? fmtNum(survey.plain.digits.cm.score, lang, 1) : '—'} ·{' '}
+                  {lang === 'fr' ? 'PB' : 'MUAC'}
+                  {colon} {survey.plain.digits.muac ? fmtNum(survey.plain.digits.muac.score, lang, 1) : '—'}
                 </div>
               </div>
             </div>
@@ -367,22 +342,18 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
               <div class="edge-right">
                 <strong>{t.checks.plain.impossible}</strong>
                 <div class="check-meta num">
-                  HAZ:{' '}
-                  {survey.plain.impossible.haz !== null
-                    ? `${fmtNum(survey.plain.impossible.haz, lang, 1)}%`
-                    : '—'}{' '}
-                  · WAZ:{' '}
-                  {survey.plain.impossible.waz !== null
-                    ? `${fmtNum(survey.plain.impossible.waz, lang, 1)}%`
-                    : '—'}{' '}
-                  · WHZ:{' '}
-                  {survey.plain.impossible.whz !== null
-                    ? `${fmtNum(survey.plain.impossible.whz, lang, 1)}%`
-                    : '—'}{' '}
-                  · {lang === 'fr' ? 'au moins un' : 'any'}:{' '}
-                  {survey.plain.impossible.any !== null
-                    ? `${fmtNum(survey.plain.impossible.any, lang, 1)}%`
-                    : '—'}
+                  {t.index.haz}
+                  {colon}{' '}
+                  {survey.plain.impossible.haz !== null ? fmtPct(survey.plain.impossible.haz, lang) : '—'} ·{' '}
+                  {t.index.waz}
+                  {colon}{' '}
+                  {survey.plain.impossible.waz !== null ? fmtPct(survey.plain.impossible.waz, lang) : '—'} ·{' '}
+                  {t.index.whz}
+                  {colon}{' '}
+                  {survey.plain.impossible.whz !== null ? fmtPct(survey.plain.impossible.whz, lang) : '—'} ·{' '}
+                  {lang === 'fr' ? 'au moins un' : 'any'}
+                  {colon}{' '}
+                  {survey.plain.impossible.any !== null ? fmtPct(survey.plain.impossible.any, lang) : '—'}
                 </div>
               </div>
             </div>
@@ -392,9 +363,12 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
               <div class="edge-right">
                 <strong>{t.checks.plain.spread}</strong>
                 <div class="check-meta num">
-                  HAZ: {survey.plain.spread.haz ? fmtNum(survey.plain.spread.haz.sd, lang, 2) : '—'} · WAZ:{' '}
-                  {survey.plain.spread.waz ? fmtNum(survey.plain.spread.waz.sd, lang, 2) : '—'} · WHZ:{' '}
-                  {survey.plain.spread.whz ? fmtNum(survey.plain.spread.whz.sd, lang, 2) : '—'}
+                  {t.index.haz}
+                  {colon} {survey.plain.spread.haz ? fmtNum(survey.plain.spread.haz.sd, lang, 2) : '—'} ·{' '}
+                  {t.index.waz}
+                  {colon} {survey.plain.spread.waz ? fmtNum(survey.plain.spread.waz.sd, lang, 2) : '—'} ·{' '}
+                  {t.index.whz}
+                  {colon} {survey.plain.spread.whz ? fmtNum(survey.plain.spread.whz.sd, lang, 2) : '—'}
                 </div>
                 <div class="check-meta">{t.checks.plain.noteSpread}</div>
               </div>
@@ -409,8 +383,8 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
                     .map((k) => {
                       const m = survey.plain.spread[k];
                       return m
-                        ? `${k.toUpperCase()} ${lang === 'fr' ? 'asymétrie' : 'skew'} ${fmtNum(m.skew, lang, 2)}, ${lang === 'fr' ? 'aplatissement' : 'kurtosis'} ${fmtNum(m.excessKurtosis + 3, lang, 2)}`
-                        : `${k.toUpperCase()} —`;
+                        ? `${t.index[k]} ${lang === 'fr' ? 'asymétrie' : 'skew'} ${fmtNum(m.skew, lang, 2)}, ${lang === 'fr' ? 'aplatissement' : 'kurtosis'} ${fmtNum(m.excessKurtosis + 3, lang, 2)}`
+                        : `${t.index[k]} —`;
                     })
                     .join(' · ')}
                 </div>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Full-height sheet for opening a CSV/XLSX file, pasting cells, loading examples,
- * mapping columns, resolving guards (G01-G18), and previewing the first child in words.
+ * mapping columns, resolving guards (G01-G20), and previewing the first child in words.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
@@ -9,6 +9,7 @@ import {
   applyRepair,
   detectSexCodes,
   type Field,
+  type GuardConfirmable,
   type GuardHit,
   guessMapping,
   MAX_INPUT_BYTES,
@@ -20,7 +21,9 @@ import {
   type Sheet,
   sha256Hex,
 } from '../../core/index.ts';
-import { dicts, fmt, fmtNum, type Lang } from '../../i18n/index.ts';
+import { guardText } from '../../i18n/guard-text.ts';
+import { dicts, fmt, fmtNum, fmtRead, type Lang } from '../../i18n/index.ts';
+import { SetAsideList } from './SetAsideList.tsx';
 
 export interface LoadedSurvey {
   name: string;
@@ -81,74 +84,6 @@ function forgetSavedMappings(): void {
   } catch {
     // ignore
   }
-}
-
-export function guardText(g: GuardHit, lang: Lang): string {
-  const m = dicts[lang].mapping.guards;
-  const formattedFacts: Record<string, string | number> = { ...g.facts, count: g.count };
-  for (const k of ['median', 'medianKg', 'medianCm', 'medianMonths', 'percent']) {
-    const v = g.facts[k];
-    if (typeof v === 'number') formattedFacts[k] = fmtNum(v, lang, Number.isInteger(v) ? 0 : 1);
-  }
-  if (g.id === 'G05a' && Number(g.facts.codes) > 2)
-    return lang === 'fr'
-      ? 'Plus de deux codes pour le sexe. Vérifiez la colonne et corrigez les codes dans le fichier.'
-      : 'More than two sex codes. Check the column and correct the codes in the file.';
-  if (g.id === 'G05a' && g.facts.codes === 1)
-    return lang === 'fr'
-      ? `Que signifie le code « ${g.facts.a} » ?`
-      : `What does the code “${g.facts.a}” mean?`;
-  if (g.facts.reason === 'no-eligible')
-    return lang === 'fr'
-      ? 'Aucun enfant admissible. Vérifiez les âges et les colonnes.'
-      : 'No eligible children. Check ages and column choices.';
-  if (g.facts.reason === 'oedema-code')
-    return lang === 'fr'
-      ? 'Codes d’œdème inconnus. Utilisez oui ou non.'
-      : 'Unknown oedema codes. Use yes or no.';
-  if (g.id === 'G04' && g.level === 'note')
-    return fmt(
-      lang === 'fr'
-        ? 'Périmètre brachial lu en {unit} et affiché en mm.'
-        : 'Arm circumference read in {unit} and reported in mm.',
-      formattedFacts,
-    );
-  if (g.facts.kind === 'single-age-gaps')
-    return fmt(
-      lang === 'fr'
-        ? 'Écart de plus d’un mois pour {count} lignes.'
-        : 'Dates and ages differ by more than a month in {count} rows.',
-      formattedFacts,
-    );
-  if (g.facts.reason === 'incomplete-design')
-    return lang === 'fr'
-      ? 'Identifiant de grappe ou de strate manquant. Vérifiez les lignes indiquées.'
-      : 'Missing cluster or stratum. Check the listed rows.';
-  if (g.id === 'G02') {
-    if (g.facts.kind === 'metres') return fmt(m.G02metres, formattedFacts);
-    if (g.facts.kind === 'millimetres') return fmt(m.G02mm, formattedFacts);
-    return fmt(m.G02mixed, formattedFacts);
-  }
-  if (g.id === 'G03') {
-    return g.facts.kind === 'grams' ? fmt(m.G03grams, formattedFacts) : fmt(m.G03swapped, formattedFacts);
-  }
-  if (g.id === 'G06') {
-    return g.facts.kind === 'years' ? fmt(m.G06years, formattedFacts) : fmt(m.G06days, formattedFacts);
-  }
-  if (g.id === 'G07') {
-    if (g.facts.kind === 'mixed-formats') return m.G07mixed;
-    if (g.facts.kind === 'ambiguous') return fmt(m.G07ambig, formattedFacts);
-    if (g.facts.kind === 'serials') return m.G07serial;
-    return fmt(m.G07gap, formattedFacts);
-  }
-  if (g.id === 'G18') {
-    return g.facts.reason === 'too-many-rows'
-      ? fmt(m.G18rows, formattedFacts)
-      : fmt(m.G18weight, formattedFacts);
-  }
-  const key = g.id as keyof typeof m;
-  const tpl = m[key];
-  return tpl ? fmt(tpl, formattedFacts) : g.id;
 }
 
 export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onClose }: OpenSurveySheetProps) {
@@ -252,15 +187,28 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
   const doRepair = (g: GuardHit, answer?: string, label?: string) => {
     if (!mapping || !g.repair) return;
     setMapping(applyRepair(mapping, g.repair, answer));
-    setRepairsLog((prev) => [...prev, `${g.id}: ${label ?? answer ?? g.repair?.kind ?? 'repaired'}`]);
+    setRepairsLog((prev) => [...prev, label ?? answer ?? g.repair?.kind ?? 'repaired']);
   };
 
-  const confirmGuard = (id: 'G05b' | 'G13' | 'G17', label: string) => {
+  const unitRepairLabel = (g: GuardHit): string => {
+    const { repairs } = t.mapping;
+    if (g.repair?.kind !== 'scale') return repairs.swapKgCm;
+    const { field, by, rows } = g.repair;
+    if (field === 'muac') return fmt(repairs.scaleMuacMixed, { n: g.count });
+    if (field === 'kg') return rows ? fmt(repairs.scaleKgMixed, { n: g.count }) : repairs.scaleKg001;
+    return rows
+      ? fmt(repairs.scaleCmMixed, { n: g.count })
+      : by === 100
+        ? repairs.scaleCm100
+        : repairs.scaleCm01;
+  };
+
+  const confirmGuard = (id: GuardConfirmable, label: string) => {
     if (!mapping) return;
     setMapping(applyRepair(mapping, { kind: 'confirm', id }));
     setRepairsLog((prev) => [
       ...prev,
-      `${id}: ${lang === 'fr' ? 'confirmation' : 'user confirmed'} (${label})`,
+      `${label} (${lang === 'fr' ? 'confirmé par vous' : 'confirmed by you'})`,
     ]);
   };
 
@@ -271,8 +219,8 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
       r: c.row,
       sex: c.sex === 'boy' ? t.mapping.boy : t.mapping.girl,
       age: c.months !== null ? fmt(t.mapping.months, { m: fmtNum(c.months, lang, 1) }) : t.mapping.unknownAge,
-      kg: c.kg !== null ? `${fmtNum(c.kg, lang, 1)} kg` : '—',
-      cm: c.cm !== null ? `${fmtNum(c.cm, lang, 1)} cm` : '—',
+      kg: c.kg !== null ? `${fmtRead(c.kg, lang)} kg` : '—',
+      cm: c.cm !== null ? `${fmtRead(c.cm, lang)} cm` : '—',
       muac: c.muacMm !== null ? `, ${lang === 'fr' ? 'PB' : 'arm'} ${Math.round(c.muacMm)} mm` : '',
     });
   }, [opened, t, lang]);
@@ -436,20 +384,15 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
             {stops.length > 0 && (
               <section id="guards-stop-box" aria-live="polite" style={{ marginBlockEnd: '18px' }}>
                 <h2 style={{ fontFamily: 'var(--font-ruler)', fontSize: '22px', marginBlock: '0 8px' }}>
-                  {stops.length === 1
-                    ? lang === 'fr'
-                      ? '1 point à régler avant tout résultat'
-                      : '1 thing to settle before any result'
-                    : fmt(t.mapping.stopTitle, { n: stops.length })}
+                  {fmt(t.mapping.stopTitle, { n: stops.length })}
                 </h2>
                 {stops.map((g, idx) => (
                   <div key={`${g.id}-${idx}`} class="notice-bar" role="alert">
-                    <strong>
-                      ! {g.id} — {guardText(g, lang)}
-                    </strong>
+                    <strong>! {guardText(g, lang)}</strong>
                     {g.rows.length > 0 && (
                       <div style={{ fontSize: '14px', color: 'var(--ink-2)', marginBlock: '4px' }}>
                         {fmt(t.tonight.illRows, { rows: g.rows.slice(0, 12).join(', ') })}
+                        {g.count > Math.min(12, g.rows.length) ? '…' : ''}
                       </div>
                     )}
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBlockStart: '8px' }}>
@@ -471,49 +414,45 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
                             : 'Use the first row as column names'}
                         </button>
                       )}
-                      {g.id === 'G02' && g.repair?.kind === 'scale' && (
+                      {(g.id === 'G02' || g.id === 'G03' || g.id === 'G04') &&
+                        (g.repair?.kind === 'scale' || g.repair?.kind === 'swap') && (
+                          <button
+                            type="button"
+                            class="btn btn-small"
+                            onClick={() => doRepair(g, undefined, unitRepairLabel(g))}
+                          >
+                            {unitRepairLabel(g)}
+                          </button>
+                        )}
+                      {(g.id === 'G02' || g.id === 'G03' || g.id === 'G04') && g.facts.kind === 'mixed' && (
                         <button
                           type="button"
-                          class="btn btn-small"
+                          class="btn btn-secondary btn-small"
                           onClick={() =>
-                            doRepair(
-                              g,
-                              undefined,
-                              g.facts.kind === 'metres'
-                                ? t.mapping.repairs.scaleCm100
-                                : g.facts.kind === 'millimetres'
-                                  ? t.mapping.repairs.scaleCm01
-                                  : fmt(t.mapping.repairs.scaleCmMixed, { n: g.count }),
+                            confirmGuard(
+                              g.id as GuardConfirmable,
+                              `${guardText(g, lang)} ${fmt(t.mapping.repairs.countMissing, { n: g.count })}`,
                             )
                           }
                         >
-                          {g.facts.kind === 'metres'
-                            ? t.mapping.repairs.scaleCm100
-                            : g.facts.kind === 'millimetres'
-                              ? t.mapping.repairs.scaleCm01
-                              : fmt(t.mapping.repairs.scaleCmMixed, { n: g.count })}
+                          {fmt(t.mapping.repairs.countMissing, { n: g.count })}
                         </button>
                       )}
-                      {g.id === 'G03' && g.repair && (
+                      {(g.id === 'G14' || g.id === 'G19') && (
                         <button
                           type="button"
-                          class="btn btn-small"
+                          class="btn btn-secondary btn-small"
                           onClick={() =>
-                            doRepair(
-                              g,
-                              undefined,
-                              g.facts.kind === 'grams'
-                                ? t.mapping.repairs.scaleKg001
-                                : t.mapping.repairs.swapKgCm,
+                            confirmGuard(
+                              g.id as GuardConfirmable,
+                              `${guardText(g, lang)} ${fmt(t.mapping.repairs.countMissing, { n: g.count })}`,
                             )
                           }
                         >
-                          {g.facts.kind === 'grams'
-                            ? t.mapping.repairs.scaleKg001
-                            : t.mapping.repairs.swapKgCm}
+                          {fmt(t.mapping.repairs.countMissing, { n: g.count })}
                         </button>
                       )}
-                      {g.id === 'G04' && (
+                      {g.id === 'G04' && g.repair?.kind === 'muacUnit' && (
                         <>
                           <button
                             type="button"
@@ -755,6 +694,8 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
               </p>
             )}
 
+            <SetAsideList opened={opened} lang={lang} />
+
             {notes.length > 0 && (
               <div style={{ marginBlockStart: '16px' }}>
                 <h3 style={{ fontFamily: 'var(--font-ruler)', fontSize: '18px', margin: '0 0 6px' }}>
@@ -765,7 +706,26 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
                 >
                   {notes.map((n, i) => (
                     <li key={`${n.id}-${i}`}>
-                      {n.id}: {guardText(n, lang)}
+                      {guardText(n, lang)}
+                      {n.rows.length > 0 && n.id !== 'G12' && (
+                        <span class="num">
+                          {' '}
+                          {fmt(t.tonight.illRows, { rows: n.rows.slice(0, 12).join(', ') })}
+                          {n.count > Math.min(12, n.rows.length) ? '…' : ''}
+                        </span>
+                      )}
+                      {n.id === 'G20' && n.facts.near !== undefined && (
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-small"
+                          style={{ marginInlineStart: '8px' }}
+                          onClick={() =>
+                            handleFieldChange(mapping.headers.indexOf(String(n.facts.near)), 'oedema')
+                          }
+                        >
+                          {t.mapping.colIs}: {t.mapping.fields.oedema}
+                        </button>
+                      )}
                       {n.id === 'G12' && n.repair && (
                         <button
                           type="button"
@@ -797,11 +757,7 @@ export function OpenSurveySheet({ lang, initialFile, onLoad, onLoadExample, onCl
                 document.getElementById('guards-stop-box')?.scrollIntoView({ behavior: 'smooth' });
               }}
             >
-              {stops.length === 1
-                ? lang === 'fr'
-                  ? "Réglez d'abord 1 point"
-                  : 'Settle 1 thing first'
-                : fmt(t.mapping.settleFirst, { n: stops.length })}
+              {fmt(t.mapping.settleFirst, { n: stops.length })}
             </button>
           ) : (
             <button

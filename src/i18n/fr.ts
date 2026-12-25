@@ -24,6 +24,7 @@ export const fr: Dict = {
     proof: 'Preuve · Lengthboard',
     notFound: 'Page introuvable · Lengthboard',
   },
+  leave: "Votre enquête n'est ouverte que dans cet onglet. Si vous le quittez, il faudra la rouvrir.",
   newTab: "s'ouvre dans un nouvel onglet, votre enquête reste ouverte ici",
   pages: {
     tool: 'Outil',
@@ -338,8 +339,8 @@ export const fr: Dict = {
     },
     usualCause: 'Cause habituelle',
     checkNext: 'À vérifier ensuite',
-    scaleLabel: 'points',
-    scaleP: 'valeur p',
+    scaleNote:
+      "Sur chaque échelle, le nombre dans une case donne les points, et la case encadrée n'en donne aucun. Les limites sont écrites dessous ; le repère noir est cette enquête. Pour l'équilibre garçons-filles, les âges et les cas par grappe, l'échelle montre la valeur p.",
     sdOver12: 'Émaciation calculée avec dispersion 1,0 (non comptée) : {p} %',
     bands: {
       excellent: 'excellent',

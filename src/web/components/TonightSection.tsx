@@ -5,16 +5,21 @@
  */
 import { useMemo, useState } from 'preact/hooks';
 import {
+  beyond,
   clusterName,
+  digitStory,
+  FEWEST_IN_UNIT,
   lastDigits,
   remeasureSlip,
+  type Scored,
   type Survey,
   seedFrom,
+  surveyLimits,
   tonight,
   type UnitFinding,
   type UnitReport,
 } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../../i18n/index.ts';
+import { dicts, fmt, fmtDate, fmtInt, fmtNum, fmtRead, type Lang } from '../../i18n/index.ts';
 
 interface TonightSectionProps {
   survey: Survey;
@@ -24,14 +29,14 @@ interface TonightSectionProps {
   onPrintSlip: () => void;
 }
 
-function MiniDigitStrip({ counts }: { counts: readonly number[] }) {
+function MiniDigitStrip({ counts, label }: { counts: readonly number[]; label: string }) {
   const max = Math.max(1, ...counts);
   return (
     <svg
       viewBox="0 0 260 66"
       style={{ display: 'block', width: '100%', maxWidth: '280px', height: 'auto', marginBlock: '6px' }}
       role="img"
-      aria-label="Last digit distribution 0 to 9"
+      aria-label={label}
     >
       <rect x={0} y={0} width={260} height={50} fill="var(--panel)" />
       {counts.map((c, d) => {
@@ -56,14 +61,22 @@ function MiniDigitStrip({ counts }: { counts: readonly number[] }) {
   );
 }
 
-function MiniSpreadStrip({ values, allValues }: { values: readonly number[]; allValues: readonly number[] }) {
+function MiniSpreadStrip({
+  values,
+  allValues,
+  label,
+}: {
+  values: readonly number[];
+  allValues: readonly number[];
+  label: string;
+}) {
   const xOf = (z: number) => 10 + ((Math.max(-5, Math.min(5, z)) + 5) / 10) * 260;
   return (
     <svg
       viewBox="0 0 280 54"
       style={{ display: 'block', width: '100%', maxWidth: '300px', height: 'auto', marginBlock: '6px' }}
       role="img"
-      aria-label="Weight-for-height z-scores compared with the whole survey"
+      aria-label={label}
     >
       <rect x={10} y={6} width={260} height={28} fill="var(--panel)" />
       {[-4, -2, 0, 2, 4].map((t) => (
@@ -84,6 +97,13 @@ function MiniSpreadStrip({ values, allValues }: { values: readonly number[]; all
   );
 }
 
+/** The readings a digit test looked at. */
+const readDigits = (f: UnitFinding, children: readonly Scored[]) =>
+  lastDigits(
+    children.map((c) => (f.test === 'digitsHeight' ? c.cm : f.test === 'digitsWeight' ? c.kg : c.muacMm)),
+    f.test === 'digitsMuac' ? 'whole' : 'tenth',
+  );
+
 export function TonightSection({
   survey,
   fingerprint,
@@ -99,6 +119,7 @@ export function TonightSection({
   const [slipOpen, setSlipOpen] = useState(false);
   const [selectedClusters, setSelectedClusters] = useState<string[] | null>(null);
 
+  const colon = lang === 'fr' ? '\u00a0:' : ':';
   const activeBy: 'team' | 'cluster' = by === 'team' && hasTeams ? 'team' : 'cluster';
   const untilDate =
     survey.dates.length > 0 ? survey.dates[Math.min(dayIdx, survey.dates.length - 1)] : undefined;
@@ -118,6 +139,12 @@ export function TonightSection({
     const date = rowDates.get(row);
     return !untilDate || !date || date <= untilDate;
   });
+  const inScope = new Set(soFarChildren.map((c) => c.row));
+  const analysedRows = new Set(survey.scored.map((c) => c.row));
+  // Rows that were left out have no date we can trust, so they stay on the list every evening.
+  const armLost = survey.armNotRead.filter((row) => inScope.has(row) || !analysedRows.has(row));
+  const oedemaRead = !survey.opened.guards.some((g) => g.id === 'G20');
+  const limitsSoFar = useMemo(() => surveyLimits(soFarChildren), [soFarChildren]);
   const allWhz = useMemo(
     () => soFarChildren.map((c) => c.z.whz).filter((z): z is number => z !== null),
     [soFarChildren],
@@ -130,12 +157,25 @@ export function TonightSection({
   const quietUnits = units.filter((u) => !u.tooFew && u.findings.every((f) => f.level === 'quiet'));
   const fewUnits = units.filter((u) => u.tooFew);
 
+  // The slip covers one evening, so only the clusters visited that day can be ticked, each with its team beside it.
+  const tonightChildren = useMemo(
+    () => (untilDate ? soFarChildren.filter((c) => c.measured === untilDate) : soFarChildren),
+    [soFarChildren, untilDate],
+  );
+  const teamsOf = useMemo(() => {
+    const out = new Map<string, Set<string>>();
+    for (const c of tonightChildren) {
+      const name = clusterName(c);
+      if (name === null) continue;
+      const teams = out.get(name) ?? new Set();
+      if (c.team !== null) teams.add(c.team);
+      out.set(name, teams);
+    }
+    return out;
+  }, [tonightChildren]);
   const allClusters = useMemo(
-    () =>
-      [...new Set(soFarChildren.map(clusterName).filter((c): c is string => c !== null))].sort((a, b) =>
-        a.localeCompare(b, 'en', { numeric: true }),
-      ),
-    [soFarChildren],
+    () => [...teamsOf.keys()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })),
+    [teamsOf],
   );
 
   // Default slip scope: chosen evening, or first-level units, or all children
@@ -174,47 +214,65 @@ export function TonightSection({
     return [...groups];
   }, [slipData, hasTeams]);
   const hasLabel = slipData?.slip.some((r) => r.label);
+  const hasHousehold = slipData?.slip.some((r) => r.household);
   const rowMap = useMemo(() => new Map(survey.scored.map((c) => [c.row, c])), [survey.scored]);
+
+  const listDigits = (digits: readonly number[]) =>
+    new Intl.ListFormat(lang, { type: 'conjunction' }).format(digits.map(String));
+
+  /** The evening on its own. The mark counts every day so far, and would otherwise hide that a team has improved. */
+  const describeEvening = (f: UnitFinding, own: readonly Scored[]): string | null => {
+    if (!untilDate || dayIdx === 0) return null;
+    const evening = own.filter((c) => c.measured === untilDate);
+    if (evening.length === 0) return t.tonight.eveningNone;
+    if (f.test === 'flags') {
+      const known = evening.filter((c) => c.z.whz !== null);
+      const out = known.filter((c) => beyond(c.z.whz, 'whz', limitsSoFar)).length;
+      return fmt(t.tonight.eveningFlags, { k: out, n: known.length });
+    }
+    if (f.test === 'wide' || f.test === 'alike') return fmt(t.tonight.eveningN, { n: evening.length });
+    const all = readDigits(f, own);
+    const d = readDigits(f, evening);
+    if (!all || !d || !digitStory(all).roundsTo0or5) return null;
+    const said = fmt(t.tonight.evening05, { k: d.endIn0or5, n: d.n });
+    return d.endIn0or5 <= d.n / 5 ? `${said} ${t.tonight.eveningBetter}` : said;
+  };
 
   const describeFinding = (f: UnitFinding, u: UnitReport) => {
     const own = soFarChildren.filter((c) => (activeBy === 'team' ? c.team : clusterName(c)) === u.unit);
-    if (f.test === 'digitsHeight') {
-      const d = lastDigits(
-        own.map((c) => c.cm),
-        'tenth',
-      );
+    const evening = describeEvening(f, own);
+    if (f.test === 'digitsHeight' || f.test === 'digitsWeight' || f.test === 'digitsMuac') {
+      const d = readDigits(f, own);
+      if (!d) return { text: '', evening, chart: null };
+      const story = digitStory(d);
+      const digits = [
+        fmt(t.tonight.findings.oftenDigits, { m: story.often.length, list: listDigits(story.often) }),
+        story.rare.length > 0
+          ? fmt(t.tonight.findings.rareDigits, { m: story.rare.length, list: listDigits(story.rare) })
+          : '',
+      ]
+        .join(' ')
+        .trim();
+      const copy =
+        f.test === 'digitsHeight' && !story.roundsTo0or5
+          ? t.tonight.findings.digitsHeightOther
+          : t.tonight.findings[f.test];
       return {
-        text: fmt(t.tonight.findings.digitsHeight, {
-          k: d?.endIn0or5 ?? 0,
-          n: d?.n ?? f.n,
-          e: Math.round((d?.n ?? f.n) * 0.2),
+        text: fmt(copy, {
+          k: d.endIn0or5,
+          n: d.n,
+          e: Math.round(d.n * 0.2),
+          v: fmtNum(f.value, lang, 1),
+          digits,
         }),
-        chart: d ? <MiniDigitStrip counts={d.counts} /> : null,
-      };
-    }
-    if (f.test === 'digitsWeight') {
-      const d = lastDigits(
-        own.map((c) => c.kg),
-        'tenth',
-      );
-      return {
-        text: fmt(t.tonight.findings.digitsWeight, { v: fmtNum(f.value, lang, 1) }),
-        chart: d ? <MiniDigitStrip counts={d.counts} /> : null,
-      };
-    }
-    if (f.test === 'digitsMuac') {
-      const d = lastDigits(
-        own.map((c) => c.muacMm),
-        'whole',
-      );
-      return {
-        text: fmt(t.tonight.findings.digitsMuac, { v: fmtNum(f.value, lang, 1) }),
-        chart: d ? <MiniDigitStrip counts={d.counts} /> : null,
+        evening,
+        chart: <MiniDigitStrip counts={d.counts} label={digits} />,
       };
     }
     if (f.test === 'flags') {
       return {
         text: fmt(t.tonight.findings.flags, { k: Math.round(f.value), n: f.n }),
+        evening,
         chart: null,
       };
     }
@@ -223,8 +281,19 @@ export function TonightSection({
       text: fmt(f.test === 'wide' ? t.tonight.findings.wide : t.tonight.findings.alike, {
         v: fmtNum(f.value, lang, 2),
       }),
-      chart: <MiniSpreadStrip values={ownWhz} allValues={allWhz} />,
+      evening,
+      chart: <MiniSpreadStrip values={ownWhz} allValues={allWhz} label={t.checks.items.spread.name} />,
     };
+  };
+
+  const describeFew = (u: UnitReport): string => {
+    if (!u.rounded) return fmt(t.tonight.childrenCount, { n: u.n });
+    const { of, count, n } = u.rounded;
+    return fmt(of === 'height' ? t.tonight.fewHeight : t.tonight.fewArm, {
+      k: count,
+      n,
+      e: fmtNum(n / 5, lang, n < 10 ? 1 : 0),
+    });
   };
 
   return (
@@ -234,10 +303,25 @@ export function TonightSection({
       {/* Urgent referral alert FIRST before any percentage or unit check (Spec chapter 7) */}
       {urgentRows.length > 0 && (
         <div class="notice-bar" role="alert">
-          <strong>! {fmt(t.tonight.ill, { n: fmtInt(urgentRows.length, lang) })}</strong>
+          <strong>
+            ! {fmt(oedemaRead ? t.tonight.ill : t.tonight.illArm, { n: fmtInt(urgentRows.length, lang) })}
+          </strong>
           <div style={{ fontSize: '14px', color: 'var(--ink-2)' }} class="num">
             {fmt(t.tonight.illRows, { rows: urgentRows.join(', ') })}
           </div>
+        </div>
+      )}
+
+      {/* What the reminder above cannot know */}
+      {(armLost.length > 0 || !oedemaRead) && (
+        <div class="notice-bar">
+          {armLost.length > 0 && (
+            <div>
+              <strong>! {fmt(t.tonight.armLost, { n: armLost.length })}</strong>{' '}
+              <span class="num">{fmt(t.tonight.illRows, { rows: armLost.join(', ') })}</span>
+            </div>
+          )}
+          {!oedemaRead && <div>{t.tonight.noOedema}</div>}
         </div>
       )}
 
@@ -245,7 +329,10 @@ export function TonightSection({
       {survey.dates.length > 1 && untilDate && (
         <div style={{ marginBlock: '14px 18px', background: 'var(--panel)', padding: '12px 14px' }}>
           <div style={{ fontWeight: 600, marginBlockEnd: '6px' }} class="num">
-            {fmt(t.tonight.until, { d: untilDate, n: fmtInt(soFarChildren.length, lang) })}
+            {fmt(t.tonight.until, {
+              d: fmtDate(untilDate, lang),
+              n: fmtInt(soFarChildren.length, lang),
+            })}
           </div>
           <div class="exp-slider-wrap">
             <input
@@ -256,7 +343,7 @@ export function TonightSection({
               step={1}
               value={dayIdx}
               aria-label={t.tonight.eveningLabel}
-              aria-valuetext={fmt(t.tonight.until, { d: untilDate, n: soFarChildren.length })}
+              aria-valuetext={fmt(t.tonight.until, { d: fmtDate(untilDate, lang), n: soFarChildren.length })}
               onInput={(e) => {
                 setSelectedClusters(null);
                 setDayIdx(Number((e.currentTarget as HTMLInputElement).value));
@@ -288,8 +375,8 @@ export function TonightSection({
             </svg>
           </div>
           <div class="num" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-            <span>{survey.dates[0]}</span>
-            <span>{survey.dates.at(-1)}</span>
+            <span>{fmtDate(survey.dates[0] ?? '', lang)}</span>
+            <span>{fmtDate(survey.dates.at(-1) ?? '', lang)}</span>
           </div>
         </div>
       )}
@@ -347,6 +434,12 @@ export function TonightSection({
                     return (
                       <div key={f.test} style={{ marginBlock: '8px 10px' }}>
                         <p style={{ margin: '0 0 4px', maxWidth: '64ch' }}>{info.text}</p>
+                        {info.evening && (
+                          <p class="evening-line">
+                            {fmt(t.tonight.since, { d: fmtDate(survey.dates[0] ?? '', lang) })}{' '}
+                            <strong>{info.evening}</strong>
+                          </p>
+                        )}
                         {info.chart}
                       </div>
                     );
@@ -404,16 +497,32 @@ export function TonightSection({
       {/* Quiet & Too few */}
       {quietUnits.length > 0 && (
         <p style={{ fontSize: '15px', color: 'var(--ink-2)', marginBlock: '10px 4px', maxWidth: '68ch' }}>
-          <strong>{t.tonight.quiet}:</strong>{' '}
+          <strong>
+            {t.tonight.quiet}
+            {colon}
+          </strong>{' '}
           {quietUnits
             .map((u) => fmt(activeBy === 'team' ? t.tonight.teamUnit : t.tonight.clusterUnit, { u: u.unit }))
             .join(', ')}
         </p>
       )}
       {fewUnits.length > 0 && (
-        <p style={{ fontSize: '15px', color: 'var(--ink-2)', marginBlock: '4px 10px', maxWidth: '68ch' }}>
-          <strong>{t.tonight.few}:</strong> {fewUnits.map((u) => `${u.unit} (${u.n})`).join(', ')}
-        </p>
+        <div class="few-units">
+          <p>
+            <strong>{t.tonight.few}.</strong> {fmt(t.tonight.fewWhy, { min: FEWEST_IN_UNIT })}
+          </p>
+          <ul>
+            {fewUnits.map((u) => (
+              <li key={u.unit}>
+                <strong>
+                  {fmt(activeBy === 'team' ? t.tonight.teamUnit : t.tonight.clusterUnit, { u: u.unit })}
+                  {colon}
+                </strong>{' '}
+                {describeFew(u)}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <p style={{ fontSize: '15px', color: 'var(--ink-2)', marginBlock: '14px 8px', maxWidth: '66ch' }}>
@@ -437,10 +546,12 @@ export function TonightSection({
           <p style={{ fontSize: '15px', color: 'var(--ink-2)', maxWidth: '66ch' }}>{t.slip.subtitle}</p>
 
           {allClusters.length > 0 && (
-            <div
-              class="no-print"
-              style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBlock: '10px 14px' }}
-            >
+            <fieldset class="no-print slip-clusters">
+              <legend>
+                {untilDate
+                  ? fmt(t.slip.clustersLegend, { d: fmtDate(untilDate, lang) })
+                  : t.slip.clustersLegendAll}
+              </legend>
               {allClusters.map((cl) => {
                 const on = activeSlipClusters.includes(cl);
                 return (
@@ -454,13 +565,22 @@ export function TonightSection({
                         );
                       }}
                     />
-                    <span class="num">{cl}</span>
+                    <span class="num">
+                      {fmt(t.tonight.clusterUnit, { u: cl })}
+                      {(teamsOf.get(cl)?.size ?? 0) > 0 &&
+                        ` (${[...(teamsOf.get(cl) ?? [])].map((u) => fmt(t.tonight.teamUnit, { u })).join(', ')})`}
+                    </span>
                   </label>
                 );
               })}
-            </div>
+            </fieldset>
           )}
 
+          {slipData.slip.length > 0 && !hasHousehold && !hasLabel && (
+            <p class="notice-bar">
+              <strong>! {t.slip.noId}</strong>
+            </p>
+          )}
           <div class="no-print" style={{ marginBlockEnd: '14px' }}>
             <button type="button" class="btn" disabled={!slipGroups.length} onClick={onPrintSlip}>
               {t.slip.printSlip}
@@ -471,7 +591,7 @@ export function TonightSection({
             <section key={name} class="slip-group">
               <h4>
                 {fmt(hasTeams ? t.tonight.teamUnit : t.tonight.clusterUnit, { u: name })} ·{' '}
-                {t.slip.teamHeading} {untilDate}
+                {t.slip.teamHeading} {untilDate ? fmtDate(untilDate, lang) : ''}
               </h4>
               <div
                 class="table-scroll"
@@ -485,6 +605,7 @@ export function TonightSection({
                       <th>{t.slip.cols.cluster}</th>
                       {hasTeams && <th>{t.slip.cols.team}</th>}
                       <th>{t.slip.cols.row}</th>
+                      {hasHousehold && <th>{t.slip.cols.household}</th>}
                       {hasLabel && <th>{t.slip.cols.id}</th>}
                       <th>{t.slip.cols.sex}</th>
                       <th>{t.slip.cols.months}</th>
@@ -506,6 +627,7 @@ export function TonightSection({
                           <td class="num">{r.cluster ?? '—'}</td>
                           {hasTeams && <td class="num">{r.team ?? '—'}</td>}
                           <td class="num">{r.row}</td>
+                          {hasHousehold && <td>{r.household}</td>}
                           {hasLabel && <td>{r.label}</td>}
                           <td>{r.sex === 'boy' ? 'M' : r.sex === 'girl' ? 'F' : '—'}</td>
                           <td class="num">{r.months !== null ? fmtNum(r.months, lang, 1) : '—'}</td>
@@ -553,7 +675,7 @@ export function TonightSection({
                         <td>{t.slip.reasons[k.reason]}</td>
                         <td class="num">
                           {orig
-                            ? `${orig.kg === null ? '—' : fmtNum(orig.kg, lang, 2)} kg, ${orig.cm === null ? '—' : fmtNum(orig.cm, lang, 2)} cm${orig.muacMm ? `, ${orig.muacMm} mm` : ''}`
+                            ? `${orig.kg === null ? '—' : fmtRead(orig.kg, lang)} kg, ${orig.cm === null ? '—' : fmtRead(orig.cm, lang)} cm${orig.muacMm ? `, ${orig.muacMm} mm` : ''}`
                             : '—'}
                         </td>
                         <td>{k.suspect ? t.slip.suspects[k.suspect] : '—'}</td>

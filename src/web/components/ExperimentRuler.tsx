@@ -147,11 +147,17 @@ export function ExperimentRuler({
       </div>
       <div class="exp-rates">
         <div class="rate-figure">
-          <strong>{sPct}%</strong>
+          <strong>
+            {sPct}
+            {lang === 'fr' ? '\u00a0%' : '%'}
+          </strong>
           <span>{t.exp.rateSurvey}</span>
         </div>
         <div class="rate-figure">
-          <strong>{fPct}%</strong>
+          <strong>
+            {fPct}
+            {lang === 'fr' ? '\u00a0%' : '%'}
+          </strong>
           <span>{t.exp.rateFixed}</span>
         </div>
       </div>

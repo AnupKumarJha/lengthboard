@@ -13,6 +13,7 @@ function NotFoundPage() {
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.title = dicts[lang].docTitle.notFound;
     saveLang(lang);
   }, [lang]);
 

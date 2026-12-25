@@ -283,6 +283,74 @@ label.check-opt input[type="checkbox"] {
   accent-color: var(--ink);
 }
 
+.new-tab {
+  margin-inline-start: 4px;
+  vertical-align: 1px;
+}
+
+.band-scale {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  margin-block: 4px 6px;
+  direction: ltr;
+}
+
+.acronym {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.set-aside,
+.few-units {
+  font-size: 15px;
+  color: var(--ink-2);
+  margin-block: 10px;
+  max-width: 68ch;
+}
+
+.set-aside ul,
+.few-units ul {
+  margin: 4px 0 0;
+  padding-inline-start: 20px;
+}
+
+.few-units p,
+.evening-line {
+  margin: 0 0 4px;
+}
+
+.evening-line {
+  max-width: 64ch;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.slip-clusters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin-block: 10px 14px;
+  padding: 0;
+  border: 0;
+}
+
+.slip-clusters legend {
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.report-sheet {
+  box-sizing: border-box;
+  max-width: 100%;
+  border: 1.5px solid var(--hair);
+  padding: 20px;
+  background: var(--paper);
+}
+
 /* Main tool layout: one edge */
 .board-shell {
   display: grid;
@@ -1124,6 +1192,26 @@ body:has(dialog[open]) {
   }
   .folded-wrap {
     break-inside: avoid;
+  }
+  /* The ruler was drawn for the window. On paper it is scaled as one picture, so the longest line keeps its number. */
+  body .folded-board,
+  body .folded-board > canvas,
+  body .folded-board > svg {
+    /* biome-ignore lint/complexity/noImportantStyles: The drawing carries its window size inline. */
+    width: 100% !important;
+    /* biome-ignore lint/complexity/noImportantStyles: The drawing carries its window size inline. */
+    height: auto !important;
+  }
+  .summary-sheet {
+    margin-block-end: 14pt;
+  }
+  .summary-sheet h1 {
+    font-size: 20pt;
+    margin: 0 0 4pt;
+  }
+  .report-sheet {
+    padding: 0;
+    border: 0;
   }
   .reading-col {
     overflow-wrap: anywhere;

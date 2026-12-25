@@ -16,8 +16,9 @@ import {
   suspect,
   VERSION,
 } from '../../core/index.ts';
-import { dicts, fmt, fmtInt, fmtNum, type Lang } from '../../i18n/index.ts';
-import { guardText } from './OpenSurveySheet.tsx';
+import { guardText } from '../../i18n/guard-text.ts';
+import { dicts, fmt, fmtInt, fmtNum, fmtPct, type Lang } from '../../i18n/index.ts';
+import { SetAsideList } from './SetAsideList.tsx';
 
 interface ReportSectionProps {
   survey: Survey;
@@ -25,6 +26,9 @@ interface ReportSectionProps {
   fingerprint: string;
   repairsLog: readonly string[];
   lang: Lang;
+  /** Typed by the user, printed at the top of page 1, never stored. */
+  title: string;
+  onTitle: (title: string) => void;
   onBeforePrint: () => void;
 }
 
@@ -44,10 +48,11 @@ export function ReportSection({
   fingerprint,
   repairsLog,
   lang,
+  title,
+  onTitle,
   onBeforePrint,
 }: ReportSectionProps) {
   const t = dicts[lang];
-  const [title, setTitle] = useState('');
   const [includeTeams, setIncludeTeams] = useState(false);
   const [includeRows, setIncludeRows] = useState(true);
   const [includeLinear, setIncludeLinear] = useState(false);
@@ -58,11 +63,7 @@ export function ReportSection({
   const sFixed = findRate(survey.rates, 'wasting', 'severe', 'fixed');
 
   const summary = (e: typeof wSurvey) =>
-    !e
-      ? '—'
-      : e.n < 30
-        ? fmt(t.rates.countsOnly, { cases: e.cases, n: e.n })
-        : `${fmtNum(100 * e.rate, lang, 1)}%`;
+    !e ? '—' : e.n < 30 ? fmt(t.rates.countsOnly, { cases: e.cases, n: e.n }) : fmtPct(100 * e.rate, lang);
   const rule =
     survey.table === 'age'
       ? lang === 'fr'
@@ -113,7 +114,7 @@ export function ReportSection({
             style={{ width: '100%' }}
             placeholder={t.report.surveyNamePlaceholder}
             value={title}
-            onInput={(e) => setTitle((e.currentTarget as HTMLInputElement).value)}
+            onInput={(e) => onTitle((e.currentTarget as HTMLInputElement).value)}
           />
         </div>
 
@@ -190,19 +191,23 @@ export function ReportSection({
       </div>
 
       {/* Live A4 report preview & print target */}
-      <article style={{ border: '1.5px solid var(--hair)', padding: '20px', background: 'var(--paper)' }}>
+      <article class="report-sheet">
         <header style={{ marginBlockEnd: '14px' }}>
           <h3 style={{ margin: '0 0 4px', fontSize: '24px' }}>{title || fileName}</h3>
           <p style={{ margin: 0, fontSize: '14px', color: 'var(--ink-2)' }} class="num">
             {fmtInt(survey.opened.rowsRead, lang)} {lang === 'fr' ? 'lignes' : 'rows'} ·{' '}
             {fmtInt(survey.scored.length, lang)} {lang === 'fr' ? 'enfants' : 'children'} · Lengthboard{' '}
-            {VERSION} · {t.rates.tableLine}: {rule}
+            {VERSION} · {t.rates.tableLine}
+            {lang === 'fr' ? '\u00a0:' : ':'} {rule}
           </p>
         </header>
 
         <p style={{ fontSize: '15px', marginBlock: '8px' }}>
-          <strong>{t.rates.wasting}:</strong> {summary(wSurvey)} ({t.rates.surveyRule}) · {summary(wFixed)} (
-          {t.rates.fixedRule})
+          <strong>
+            {t.rates.wasting}, {t.rates.acronyms.all}
+            {lang === 'fr' ? '\u00a0:' : ':'}
+          </strong>{' '}
+          {summary(wSurvey)} ({t.rates.surveyRule}) · {summary(wFixed)} ({t.rates.fixedRule})
         </p>
 
         {bs.severeImpossible && survey.limits.survey.low.whz !== undefined && sFixed && (
@@ -218,11 +223,7 @@ export function ReportSection({
           </p>
         )}
 
-        {survey.opened.excluded.length > 0 && (
-          <p style={{ fontSize: '14px', color: 'var(--ink-2)' }}>
-            <strong>{t.report.exclusions}:</strong> {survey.opened.excluded.length}
-          </p>
-        )}
+        <SetAsideList opened={survey.opened} lang={lang} />
 
         <p>
           {lang === 'fr'
@@ -241,7 +242,7 @@ export function ReportSection({
         )}
         {repairsLog.length > 0 && (
           <div style={{ fontSize: '14px', color: 'var(--ink-2)', marginBlock: '8px' }}>
-            <strong>{t.report.repairs}:</strong>
+            <strong>{t.report.repairs}</strong>
             <ul style={{ margin: '4px 0', paddingInlineStart: '20px' }}>
               {repairsLog.map((r, i) => (
                 <li key={i}>{r}</li>
@@ -255,8 +256,8 @@ export function ReportSection({
             {lang === 'fr'
               ? 'Intervalle linéaire à 95 % (émaciation, limites de l’enquête)'
               : 'Linear 95% range (wasting, survey limits)'}{' '}
-            {fmtNum(wSurvey.linear[0] * 100, lang, 1)}% {lang === 'fr' ? 'à' : 'to'}{' '}
-            {fmtNum(wSurvey.linear[1] * 100, lang, 1)}%
+            {fmtPct(wSurvey.linear[0] * 100, lang)} {lang === 'fr' ? 'à' : 'to'}{' '}
+            {fmtPct(wSurvey.linear[1] * 100, lang)}
           </p>
         )}
 
@@ -266,7 +267,7 @@ export function ReportSection({
             <ul style={{ fontSize: '14px', paddingInlineStart: '20px' }}>
               {survey.teams.map((u) => (
                 <li key={u.unit}>
-                  {fmt(t.tonight.teamUnit, { u: u.unit })} (n={u.n}):{' '}
+                  {fmt(t.tonight.teamUnit, { u: u.unit })} (n={u.n}){lang === 'fr' ? '\u00a0:' : ':'}{' '}
                   {u.tooFew
                     ? t.tonight.few
                     : u.findings
@@ -304,9 +305,9 @@ export function ReportSection({
                   <tr>
                     <th>{t.slip.cols.row}</th>
                     <th>{t.slip.cols.cluster}</th>
-                    <th>WHZ</th>
-                    <th>HAZ</th>
-                    <th>WAZ</th>
+                    <th>{t.index.whz}</th>
+                    <th>{t.index.haz}</th>
+                    <th>{t.index.waz}</th>
                     <th>{t.slip.cols.suspect}</th>
                   </tr>
                 </thead>
@@ -334,7 +335,8 @@ export function ReportSection({
         </p>
         <footer style={{ marginBlockStart: '16px', fontSize: '13px', color: 'var(--ink-2)' }}>
           <p style={{ margin: '4px 0', wordBreak: 'break-all' }} class="num">
-            {t.report.fingerprint}: {fingerprint}
+            {t.report.fingerprint}
+            {lang === 'fr' ? '\u00a0:' : ':'} {fingerprint}
           </p>
           <p style={{ margin: '4px 0' }}>{t.report.notForClinic}</p>
           <p style={{ margin: '4px 0' }}>{t.footer.independent}</p>
