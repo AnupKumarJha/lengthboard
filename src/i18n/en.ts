@@ -36,6 +36,7 @@ export const en = {
     percent: '{p}% of these heights end in 0 or 5.',
     whole: 'These heights were written in whole centimetres.',
     none: 'These heights do not pile up on 0 and 5.',
+    otherDigits: 'These heights do not pile up on 0 and 5, but their last digits are uneven.',
     armOnly: 'Heights are not in this file; arm circumference is shown below.',
   },
   sub: {
@@ -319,7 +320,7 @@ export const en = {
       'A WHO and UNICEF working group advises against judging a survey by a score. Use these checks to find problems, not to accept or refuse a survey.',
     totalLine: '{total} points (from {ran} of 10 checks) on a scale where {range} is called "{band}".',
     tooFewTotal: 'Fewer than 100 children ({n}): no total score and no band are shown.',
-    pointsLabel: '{p} points',
+    pointsLabel: '{p} {p|point|points}',
     notRun: 'Not run',
     notRunReasons: {
       'no-column': 'no column',

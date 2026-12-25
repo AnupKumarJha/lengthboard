@@ -203,7 +203,7 @@ export function ChecksSection({ survey, lang }: ChecksSectionProps) {
         {/* Column 1: Ten checks with points */}
         <div class={tab === 'plain' ? 'checks-col-hidden' : undefined}>
           <h3>{t.checks.withPoints}</h3>
-          <p class="check-meta">{t.checks.scaleNote}</p>
+          <p class="check-meta scale-note">{t.checks.scaleNote}</p>
           <div class="edge-list">
             {survey.checks.results.map((r, i) => {
               const copy = t.checks.items[r.key];

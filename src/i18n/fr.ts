@@ -38,6 +38,7 @@ export const fr: Dict = {
     percent: '{p} % de ces tailles se terminent par 0 ou 5.',
     whole: 'Ces tailles ont été notées en centimètres entiers.',
     none: "Ces tailles ne s'accumulent pas sur 0 et 5.",
+    otherDigits: "Ces tailles ne s'accumulent pas sur 0 et 5, mais leurs derniers chiffres sont inégaux.",
     armOnly: 'Aucune colonne de taille dans ce fichier ; le périmètre brachial est affiché ci-dessous.',
   },
   sub: {
@@ -329,7 +330,7 @@ export const fr: Dict = {
     totalLine:
       '{total} points pour {ran} contrôles effectués sur 10. La tranche {range} correspond à « {band} ».',
     tooFewTotal: "Moins de 100 enfants ({n}) : aucun score total ni classe n'est affiché.",
-    pointsLabel: '{p} points',
+    pointsLabel: '{p} {p|point|points}',
     notRun: 'Non calculé',
     notRunReasons: {
       'no-column': 'colonne absente',

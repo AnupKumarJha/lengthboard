@@ -211,8 +211,10 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
     return fmt(t.ruler.topUnits, { units: top.join(', ') });
   }, [selected, data, unitKind, t]);
 
+  const bandText = fmt(t.ruler.band, { a: fmtInt(data.band.low, lang), b: fmtInt(data.band.high, lang) });
+  // Centred under the band, but never past the edge: about 3.4 px for half a letter at this size.
   const bandMidX = Math.min(
-    width - 90,
+    width - bandText.length * 3.4,
     Math.max(marksStart + 70, (xForCount(data.band.low) + xForCount(data.band.high)) / 2),
   );
 
@@ -290,7 +292,7 @@ export function FoldedRuler({ items, unit, lang, hatched, unitKind }: FoldedRule
               fill="var(--ink-2)"
               opacity={Math.min(1, (progress - 0.85) / 0.15)}
             >
-              {fmt(t.ruler.band, { a: fmtInt(data.band.low, lang), b: fmtInt(data.band.high, lang) })}
+              {bandText}
             </text>
           )}
         </svg>

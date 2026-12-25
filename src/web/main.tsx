@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
   analyse,
   clusterName,
+  digitStory,
   findRate,
   guessMapping,
   lastDigits,
@@ -238,9 +239,10 @@ function App() {
     if (allWhole) return t.headline.whole;
     if (recordedHeightDigits.score > 20 && share05 > 0.5) return t.headline.half;
     if (recordedHeightDigits.score > 12 && share05 > 1 / 3) return t.headline.third;
-    if (recordedHeightDigits.score > 12 || share05 > 1 / 3)
+    // A mild pile-up is still a pile-up: the page must not say there is none while a team is marked for it below.
+    if (digitStory(recordedHeightDigits).roundsTo0or5)
       return fmt(t.headline.percent, { p: Math.round(share05 * 100) });
-    return t.headline.none;
+    return recordedHeightDigits.score > 12 ? t.headline.otherDigits : t.headline.none;
   })();
 
   const asideRows = survey.opened.excluded.filter((e) => e.reason !== 'blank').length;
@@ -335,9 +337,9 @@ function App() {
           </div>
           <section id="ruler" style={{ scrollMarginTop: '56px' }}>
             <div class="headline-block">
-              <p class="intro-line">{t.intro}</p>
+              <p class="intro-line no-print">{t.intro}</p>
               <h1>{headline}</h1>
-              <p class="sub-line">
+              <p class="sub-line no-print">
                 {loaded.isKabulDefault
                   ? t.sub.kabul
                   : fmt(t.sub.custom, {

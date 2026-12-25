@@ -56,6 +56,17 @@ try {
     await page.locator('.sheet-foot button').press('Enter');
     await page.waitForSelector('#tonight [role=alert]');
     assert(!(await page.locator('#report article').innerText()).includes('%'));
+    // A user's file lives only in this tab: the other pages must not replace it.
+    assert.deepEqual(await page.locator('.top-nav a').evaluateAll((all) => all.map((a) => a.target)), [
+      '',
+      '_blank',
+      '_blank',
+      '_blank',
+    ]);
+    await page.locator('#report-title-input').fill('Title on page one');
+    await page.emulateMedia({ media: 'print' });
+    assert.equal(await page.locator('.summary-sheet h1').innerText(), 'Title on page one');
+    await page.emulateMedia({ media: 'screen' });
     assert(
       await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('lengthboard.map.'))),
     );
@@ -67,6 +78,28 @@ try {
     assert(
       await page.evaluate(() => !Object.keys(localStorage).some((k) => k.startsWith('lengthboard.map.'))),
     );
+    // District G, team 10 has fewer 0 and 5 than chance: the card may not call that rounding to 0 and 5.
+    await page
+      .locator('dialog button')
+      .filter({ hasText: /District G/ })
+      .first()
+      .press('Enter');
+    const ten = page.locator('#tonight .edge-row').filter({ hasText: /(Team|Équipe) 10/ });
+    await ten.waitFor();
+    assert.match(await ten.innerText(), /not rounding to 0 or 5|pas un arrondi à 0 ou 5/);
+    // On paper narrower than the window, every count of the digit ruler stays on the page.
+    await page.emulateMedia({ media: 'print' });
+    await page.setViewportSize({ width: 500, height: 1000 });
+    const outside = await page.evaluate(() => {
+      const paper = document.documentElement.clientWidth;
+      return [...document.querySelectorAll('.folded-board text')]
+        .filter((t) => t.getBoundingClientRect().right > paper)
+        .map((t) => t.textContent);
+    });
+    assert.deepEqual(outside, []);
+    await page.setViewportSize({ width, height: 780 });
+    await page.emulateMedia({ media: 'screen' });
+    await open();
     await page.locator('dialog button').filter({ hasText: /1.191/ }).press('Enter');
     const range = page.locator('#tonight input[type=range]');
     await range.waitFor();
@@ -76,6 +109,9 @@ try {
       .filter({ hasText: /Préparer|Make.*slip/i })
       .first()
       .press('Enter');
+    // Only the clusters visited on the chosen evening are offered.
+    const offered = await page.locator('.slip-clusters input').count();
+    assert(offered > 0 && offered < 20, `${offered} clusters offered`);
     await page.evaluate(() => {
       window.print = () => {};
     });
@@ -90,6 +126,13 @@ try {
     await page.goto(new URL('planner', root).href);
     await page.locator('#p-rate').fill('12.5');
     assert.match(await page.locator('main').innerText(), /0[.,]125/);
+    // A comma typed key by key must stay a decimal sign, whatever language the browser itself speaks.
+    await page.locator('#p-rate').fill('12');
+    await page.locator('#p-deff').fill('');
+    await page.locator('#p-deff').pressSequentially('1,6');
+    assert.match(await page.locator('main').innerText(), /\b785\b/);
+    await page.locator('#p-deff').fill('16');
+    assert.match(await page.locator('main').innerText(), /1[.,]6\s?\?/);
     await page.goto(new URL('proof', root).href);
     await page.waitForFunction(() => !!document.documentElement.dataset.proof);
     const summary = await page.evaluate(() => JSON.parse(document.documentElement.dataset.proof));

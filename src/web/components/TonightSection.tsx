@@ -429,12 +429,12 @@ export function TonightSection({
                 <span class="flag-badge flag-first">{t.tonight.first}</span>
                 {u.findings
                   .filter((f) => f.level === 'first')
-                  .map((f) => {
+                  .map((f, i) => {
                     const info = describeFinding(f, u);
                     return (
                       <div key={f.test} style={{ marginBlock: '8px 10px' }}>
                         <p style={{ margin: '0 0 4px', maxWidth: '64ch' }}>{info.text}</p>
-                        {info.evening && (
+                        {info.evening && (i === 0 || info.evening !== t.tonight.eveningNone) && (
                           <p class="evening-line">
                             {fmt(t.tonight.since, { d: fmtDate(survey.dates[0] ?? '', lang) })}{' '}
                             <strong>{info.evening}</strong>
