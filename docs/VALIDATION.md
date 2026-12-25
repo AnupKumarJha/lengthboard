@@ -82,9 +82,13 @@ Two lists of one-line changes were made to a scratch copy, one at a time, to see
 
 ## 6. Browser regression test
 
-After building, serve `dist` on localhost with clean URLs. Run `node scripts/browser-check.mjs http://127.0.0.1:PORT/` with Chrome and `playwright-core` available, replacing PORT with the local port. An optional second argument supplies the module path. The script reloads offline, checks keyboard focus, repairs mixed units, types a decimal comma into the planner, checks that a user's file keeps its tab, that the typed title and every count of the digit ruler stay on the printed page, and runs the browser proof list in English and French.
+After building, serve `dist` on localhost with clean URLs. Run `node scripts/browser-check.mjs http://127.0.0.1:PORT/` with Chrome and `playwright-core` available, replacing PORT with the local port. An optional second argument supplies the module path. The script reloads offline, checks keyboard focus, repairs mixed units, types a decimal comma into the planner, checks that a user's file keeps its tab, that the marks on the experiment ruler name their source while that file is open, that a marked team without children on the chosen evening is told so with the date, that every page links to the source code, that the typed title and every count of the digit ruler stay on the printed page, and runs the browser proof list in English and French.
 
-## 7. Where the evidence is thin
+## 7. Published figures that are shown but not computed
+
+The experiment ruler carries three marks: 0.06, 0.59 and 2.98 cm. They are the smallest, the mean and the largest interobserver technical error of measurement for length or height among 21 teams of trainees at 7 sites in Ethiopia (Moss et al. 2020, [Table 2](https://doi.org/10.1093/cdn/nzaa139), CC BY 4.0). `tests/sources.test.ts` holds the 21 published values and works the three marks out again. They describe those teams in a training exercise. They are not a standard and say nothing about the teams of an opened survey.
+
+## 8. Where the evidence is thin
 
 - The SMART plausibility guide's demonstration survey exists only as printed numbers; its raw `.as` file is not public, so no single file is checked end-to-end from raw spreadsheet to ENA's printed total score.
 - ENA's exact skewness and kurtosis estimator, and its handling of index of dispersion below 1, are not publicly documented.
